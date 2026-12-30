@@ -1246,14 +1246,14 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
           if (ok) { next(); return; }
           var txt = it.t || SLOT_TEXT[it.c] || '';
           if (txt) speakTTS(txt, id, next); else next();
-        }, id);
+        }, id, !!(it.t || SLOT_TEXT[it.c]));
       } else if (it.t) {
         speakTTS(it.t, id, next);
       } else next();
     }
     next();
   }
-  function playClipItem(name, cb, id) {
+  function playClipItem(name, cb, id, cacheMissing) {
     if (clipMissing[name]) { cb(false); return; }
     var a = getAudioEl(); if (!a) { cb(false); return; }
     if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
@@ -1267,12 +1267,12 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     }
     a.onplaying = function () { started = true; if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; } };
     a.onended = function () { fin(true); };
-    a.onerror = function () { if (SLOT_TEXT[name]) clipMissing[name] = true; fin(false); };
+    a.onerror = function () { if (cacheMissing) clipMissing[name] = true; fin(false); };
     try {
       if (a.muted) a.muted = false;
       a.src = clipURL(name);
       var p = a.play();
-      if (p && typeof p.catch === 'function') p.catch(function () { if (!started) { if (SLOT_TEXT[name]) clipMissing[name] = true; fin(false); } });
+      if (p && typeof p.catch === 'function') p.catch(function () { if (!started) { if (cacheMissing) clipMissing[name] = true; fin(false); } });
     } catch (e) { fin(false); return; }
     audioWatch = setTimeout(function () {
       if (id !== voiceSeq || started || done) return;
@@ -1302,8 +1302,9 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   function speakText(text) { if (!state.voice) return; sayLine([{ t: String(text) }]); }
 
   /* 클립 헬퍼 */
-  function numClip(n) { return n >= 1 && n <= 12 ? { c: 'num_' + n } : { t: NUM_WORD[clamp(n, 1, 20)] }; }
-  function cntClip(n) { return n >= 1 && n <= 12 ? { c: 'cnt_' + n } : { t: NUM_CNT[clamp(n, 1, 20)] }; }
+  /* 1~12는 기존 녹음 클립, 13~20은 num_13..20.mp3 가 있으면 그 클립, 없으면 TTS(NUM_WORD) 폴백 */
+  function numClip(n) { n = clamp(parseInt(n, 10) || 0, 1, 20); return { c: 'num_' + n, t: NUM_WORD[n] }; }
+  function cntClip(n) { n = clamp(parseInt(n, 10) || 0, 1, 20); return { c: 'cnt_' + n, t: NUM_CNT[n] }; }
   var PRAISE_POOL = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6', 'praise_7', 'praise_8'];
   var RETRY_POOL = ['retry_2', 'retry_3', 'retry_4'];
   var lastPraise = '', lastRetry = '';
@@ -2073,8 +2074,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       if (v === q.n) {
         q.answered = true;
         b.classList.add('correct');
-        var seq = [{ c: pickPraise() }];
-        if (q.n <= 12) seq.push({ c: 'cnt_' + q.n }); else seq.push({ t: NUM_CNT[q.n] });
+        var seq = [{ c: pickPraise() }, cntClip(q.n)];
         onSolved(b, seq);
       } else {
         b.classList.add('wrong');
@@ -2351,7 +2351,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     for (i = 0; i < cells.length; i++) {
       var idx = parseInt(cells[i].dataset.i, 10);
       if (q.kind === 'item') seq.push({ c: 'item_' + q.seq[idx], on: cells[i] });
-      else seq.push({ t: NUM_WORD[q.seq[idx]], on: cells[i] });
+      else seq.push({ c: 'num_' + q.seq[idx], t: NUM_WORD[q.seq[idx]], on: cells[i] });
     }
     if (q.kind === 'item') seq.push({ c: 'ask_pattern' });
     else seq.push({ c: 'ask_pattern_num' });
@@ -2388,9 +2388,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       if (v === q.ans) {
         q.answered = true;
         b.classList.add('correct');
-        var seq = [{ c: pickPraise() }];
-        if (q.area === 'split') seq.push(q.ans <= 12 ? { c: 'num_' + q.ans } : { t: NUM_WORD[q.ans] });
-        else seq.push(q.ans <= 12 ? { c: 'cnt_' + q.ans } : { t: NUM_CNT[q.ans] });
+        var seq = [{ c: pickPraise() }, q.area === 'split' ? numClip(q.ans) : cntClip(q.ans)];
         onSolved(b, seq);
       } else {
         b.classList.add('wrong');
