@@ -914,7 +914,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   var LVL_THEME = ['sky', 'sky', 'peach', 'mint', 'lavender', 'lemon'];
 
   var CHAPTERS = [
-    { id: 'picnic', no: '1화', name: '토끼의 피크닉 소풍', scenes: [
+    { id: 'picnic', no: '1화', name: '토끼의 피크닉 소풍', intro: 'ch_picnic', scenes: [
       { type: 'count', title: '돗자리 간식 세기', line: '토끼가 소풍 돗자리에 간식을 펼쳤어!', opts: { items: ['strawberry', 'donut', 'cupcake', 'cherry', 'candy'] } },
       { type: 'coding', title: '피크닉 자리로!', line: '이제 소풍 자리로 가 볼까? 토끼에게 길을 알려 줘!' },
       { type: 'calc', title: '컵케이크 나눠 먹기', line: '곰돌이랑 멍멍이가 놀러 왔어!', opts: { story: 'picnic', op: 'sub' } },
@@ -924,7 +924,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       { type: 'compare', title: '접시 비교', line: '두 접시 중 어느 쪽이 더 많을까?' },
       { type: 'decorate', title: '피크닉 클리어!', line: '피크닉 사진을 스티커로 멋지게 꾸며 봐!', opts: { bg: 'picnic', stickers: ['star', 'heart', 'strawberry', 'bunny', 'rainbow', 'candy', 'cupcake', 'carrot'] } }
     ] },
-    { id: 'camp', no: '2화', name: '반짝 밤하늘 캠핑', scenes: [
+    { id: 'camp', no: '2화', name: '반짝 밤하늘 캠핑', intro: 'ch_camp', scenes: [
       { type: 'compare', title: '별이 더 많은 쪽', line: '밤하늘에 별이 반짝반짝! 어느 쪽 별이 더 많을까?' },
       { type: 'pattern', title: '별자리 패턴 탐정', line: '별자리 모양에 규칙이 있어! 다음 별자리는 뭘까?' },
       { type: 'calc', title: '구름 뒤로 숨은 별', line: '구름이 별을 가렸어!', opts: { story: 'sky', op: 'sub' } },
@@ -934,7 +934,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       { type: 'coding', title: '텐트까지 길 찾기', line: '텐트에 도착하면 잘 수 있어! 길을 알려 줘!' },
       { type: 'decorate', title: '캠핑 클리어!', line: '캠핑 사진을 스티커로 꾸며 봐!', opts: { bg: 'camp', stickers: ['star', 'heart', 'rainbow', 'bunny', 'candy', 'cupcake', 'flag', 'carrot'] } }
     ] },
-    { id: 'shop', no: '3화', name: '토끼의 디저트 가게', scenes: [
+    { id: 'shop', no: '3화', name: '토끼의 디저트 가게', intro: 'ch_shop', scenes: [
       { type: 'count', title: '주문 아이스크림 세기', line: '손님이 아이스크림을 주문했어!', opts: { items: ['icecream', 'donut', 'cupcake', 'candy', 'cherry', 'strawberry'] } },
       { type: 'split', title: '10개 세트 상자', line: '보물상자에 10개를 딱 채워 볼까?', opts: { whole: 10 } },
       { type: 'calc', title: '손님 계산', line: '손님이 간식을 사 가면 몇 개 남을까?', opts: { story: 'shop', op: 'sub' } },
@@ -1129,45 +1129,116 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     try { synth.getVoices(); } catch (e) {}
   }
 
-  /* 기존 64개 녹음 클립 길이(초) — 대기 시간 계산용 */
-  var CLIP_DUR = { num_1: 0.81, num_2: 0.8, num_3: 0.83, num_4: 0.82, num_5: 0.87, num_6: 0.94, num_7: 0.89, num_8: 0.93, num_9: 0.86, num_10: 0.91, num_11: 0.9, num_12: 0.91, cnt_1: 0.82, cnt_2: 0.91, cnt_3: 1.01, cnt_4: 1.08, cnt_5: 1.04, cnt_6: 1.23, cnt_7: 1.17, cnt_8: 1.24, cnt_9: 1.33, cnt_10: 1.28, cnt_11: 1.24, cnt_12: 1.09, ask_count: 3.0, ask_done: 2.03, ask_pick_num: 2.15, ask_compare: 2.9, ask_pattern: 1.2, ask_vend_add: 2.11, ask_vend_fill: 3.58, full: 1.09, voice_on: 1.53, praise_1: 1.11, praise_2: 0.87, praise_3: 1.93, win_left: 3.21, win_right: 3.18, win_fill: 1.74, retry_count: 3.58, retry_pattern: 3.92, sticker_new: 1.15, sticker_again: 1.02, week_done: 4.35, all_done: 4.12, item_bunny: 0.89, item_strawberry: 1.06, item_star: 0.91, item_carrot: 0.94, item_heart: 0.81, item_donut: 0.65, item_apple: 0.75, item_candy: 0.85, item_icecream: 0.94, item_cat: 1.04, item_dog: 1.01, item_bear: 1.12, item_frog: 1.04, item_chick: 1.09, item_panda: 1.03, item_mushroom: 1.06, item_cupcake: 1.5, item_cherry: 0.92, item_rainbow: 1.35 };
+  /* 녹음 클립 107개 길이(초) — 대기 시간 계산용 */
+var CLIP_DUR = { num_1: 0.98, num_2: 0.76, num_3: 0.75, num_4: 0.67, num_5: 0.78, num_6: 0.79, num_7: 0.78, num_8: 0.8, num_9: 0.81, num_10: 1.12, num_11: 1.73, num_12: 0.92, num_13: 0.88, num_14: 0.83, num_15: 0.91, num_16: 1.01, num_17: 0.97, num_18: 1.03, num_19: 1.06, num_20: 1.01, cnt_1: 0.89, cnt_2: 0.92, cnt_3: 0.94, cnt_4: 0.93, cnt_5: 1.09, cnt_6: 1.18, cnt_7: 1.15, cnt_8: 1.13, cnt_9: 1.14, cnt_10: 1.16, cnt_11: 1.08, cnt_12: 1.01, item_bunny: 1.12, item_strawberry: 1.1, item_star: 0.77, item_carrot: 1.09, item_heart: 1.05, item_donut: 0.94, item_apple: 1.0, item_candy: 1.02, item_icecream: 1.14, item_cat: 1.07, item_dog: 1.1, item_bear: 1.0, item_frog: 1.02, item_chick: 1.01, item_panda: 0.98, item_mushroom: 0.83, item_cupcake: 1.28, item_cherry: 0.89, item_rainbow: 1.0, ask_count: 3.15, ask_done: 2.25, ask_pick_num: 2.49, ask_compare: 2.78, ask_pattern: 1.32, ask_vend_add: 2.0, ask_vend_fill: 4.62, full: 1.08, ask_big_count: 3.19, ask_split: 4.24, ask_make10: 3.03, ask_coding: 4.26, dir_up: 0.85, dir_down: 0.95, dir_left: 1.05, dir_right: 1.14, coding_go: 2.22, coding_bump: 2.87, coding_clear: 2.49, mem_look: 2.34, mem_match: 1.29, deco_start: 3.54, voice_on: 1.67, ch_picnic: 2.95, ch_camp: 2.82, ch_shop: 2.81, story_share_left: 3.09, story_add_more: 3.04, story_cloud_left: 3.22, story_shop_left: 2.46, praise_1: 1.06, praise_2: 1.18, praise_3: 1.44, win_left: 2.37, win_right: 2.4, win_fill: 1.82, praise_4: 2.58, praise_5: 1.74, praise_6: 1.56, praise_7: 2.23, praise_8: 1.97, praise_9: 1.57, praise_10: 3.34, retry_count: 4.0, retry_pattern: 4.0, retry_2: 2.21, retry_3: 2.46, retry_4: 2.56, retry_5: 3.72, sticker_new: 1.37, sticker_again: 1.17, level_up: 3.16, round_clear: 3.27, story_end_1: 2.69, story_end_2: 4.27, story_end_3: 3.86 };
 
-  /* 새로 녹음하면 audio/<슬롯>.mp3 를 넣는 것만으로 바로 꽂히는 슬롯 이름표. 파일이 없으면 SLOT_TEXT 로 TTS 폴백. */
-  var SLOT_TEXT = {
-    level_up: '레벨 업! 정말 대단해!',
-    round_clear: '세 문제 모두 해냈어! 정말 최고야!',
+  /* 오디오 슬롯 이름표. audio/<슬롯>.mp3 가 없으면 SLOT_TEXT 로 TTS 폴백. */
+var SLOT_TEXT = {
+    level_up: '우와, 레벨 업! 이제 더 어려워진다!',
+    round_clear: '짠! 한 판 클리어! 다음 놀이도 해 볼까?',
     scene_clear: '한 장 넘겼어! 다음 장을 펼쳐 볼까?',
-    praise_4: '우와, 정확해!',
-    praise_5: '천재 토끼야!',
-    praise_6: '척척 해내네!',
-    praise_7: '정말 멋져!',
-    praise_8: '역시 단아야!',
-    retry_2: '음, 한 번 더 생각해 볼까?',
-    retry_3: '아깝다! 다시 한번 해 볼까?',
-    retry_4: '괜찮아, 천천히 다시 해 보자!',
+    praise_4: '우와, 진짜 똑똑하다!',
+    praise_5: '빙고! 완벽해!',
+    praise_6: '단아 천재 아니야?',
+    praise_7: '오! 한 번에 맞혔네!',
+    praise_8: '대박! 점점 잘한다!',
+    praise_9: '우와, 멋져!',
+    praise_10: '짝짝짝! 최고야!',
+    retry_2: '아쉽다! 거의 다 왔어!',
+    retry_3: '괜찮아, 천천히 다시 해 보자!',
+    retry_4: '오, 좋은 시도야! 한 번만 더!',
+    retry_5: '거의 맞았어! 조금만 더 생각해 볼까?',
+    ask_count: '몇 개일까? 하나씩 눌러서 세어 봐!',
+    ask_done: '다 세었어! 몇 개일까?',
+    ask_pick_num: '몇 개일까? 숫자를 눌러 봐!',
+    ask_compare: '어느 쪽이 더 많아? 왼쪽? 오른쪽?',
+    ask_pattern: '다음은 뭘까?',
+    ask_vend_add: '다 넣으면 몇 개일까?',
+    ask_vend_fill: '토끼가 간식 주세요! 하나씩 접시에 담아 봐!',
+    full: '다 찼어!',
+    ask_big_count: '큰 수부터 세어 보자! 다섯 개씩 묶어 볼까?',
+    ask_split: '보물상자를 둘로 나눠 보자! 빈칸에 뭐가 들어갈까?',
+    ask_make10: '십을 만들려면 몇 개가 더 필요할까?',
+    ask_coding: '토끼가 당근을 먹을 수 있게 화살표로 길을 만들어 줘!',
     ask_num_compare: '어느 쪽 수가 더 클까? 왼쪽? 오른쪽?',
     ask_bunny_only: '토끼만 몇 마리일까? 다른 그림은 빼고 세어 봐!',
     ask_pattern_num: '빈칸에 들어갈 수는 몇 일까?',
-    ask_split: '가르면 나머지는 몇 개일까?',
     ask_split_make: '숨은 수는 몇 일까?',
     ask_split_pair: '두 수를 골라서 만들어 봐!',
     story_eat_left: '몇 개 남았을까?',
-    story_add_more: '모두 몇 개일까?',
-    ask_coding: '토끼가 당근까지 가려면 어떻게 갈까?',
+    story_add_more: '친구가 더 가져왔어! 모두 몇 개일까?',
+    story_share_left: '친구들이랑 나눠 먹었어! 몇 개 남을까?',
+    story_cloud_left: '별이 구름 뒤로 숨었어! 몇 개 남을까?',
+    story_shop_left: '손님이 사 갔어! 몇 개 남을까?',
     ask_coding2: '당근 두 개를 다 먹으려면 어떻게 갈까?',
-    coding_go: '출발!',
-    coding_bump: '앗, 부딪혔어! 다시 길을 짜 볼까?',
-    coding_clear: '당근을 먹었어! 최고야!',
+    coding_go: '출발! 토끼야 뛰어!',
+    coding_bump: '앗, 부딪혔다! 다시 길을 짜 볼까?',
+    coding_clear: '냠냠! 당근 찾았다!',
     coding_more: '조금 더 가야 해! 이어서 길을 짜 볼까?',
-    dir_up: '위', dir_down: '아래', dir_left: '왼쪽', dir_right: '오른쪽',
-    mem_look: '잘 기억해!',
+    dir_up: '위로!',
+    dir_down: '아래로!',
+    dir_left: '왼쪽으로!',
+    dir_right: '오른쪽으로!',
+    mem_look: '같은 그림 짝꿍을 찾아 볼까?',
+    mem_match: '짝꿍 찾았다!',
+    deco_start: '마지막 장면이야! 스티커로 예쁘게 꾸며 줘!',
+    deco_done: '와, 정말 멋진 그림이야!',
+    voice_on: '음성 안내를 켰어요!',
+    ch_picnic: '오늘은 토끼의 피크닉 소풍 날이야!',
+    ch_camp: '반짝반짝 밤하늘 캠핑을 떠나 볼까?',
+    ch_shop: '토끼의 디저트 가게가 문을 열었어!',
+    praise_1: '맞았어!',
+    praise_2: '정답!',
+    praise_3: '와, 맞았어!',
+    win_left: '맞았어! 왼쪽이 더 많아!',
+    win_right: '맞았어! 오른쪽이 더 많아!',
+    win_fill: '고마워! 딱 맞았어!',
+    retry_count: '음, 다시 세어 볼까? 하나씩 눌러 봐!',
+    retry_pattern: '음, 다시 볼까? 처음부터 하나씩 읽어 봐!',
+    sticker_new: '새 스티커야!',
+    sticker_again: '또 나왔어!',
     story_end: '오늘의 동화 끝! 토끼는 코 자러 가요. 내일 또 만나!',
-    deco_done: '와, 정말 멋진 그림이야!'
+    story_end_1: '우와, 오늘의 동화 끝!',
+    story_end_2: '토끼는 이제 코 자러 가요! 내일 또 만나!',
+    story_end_3: '오늘도 정말 잘했어! 잘 자!'
   };
 
   var AUDIO_BASE = 'audio/';
   var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQQAAAAAAA==';
   var audioEl = null, audioUnlocked = false, voiceSeq = 0, audioWatch = null, lastSpeakMs = 0, clipMissing = {};
+  var bufHits = 0, elHits = 0, ttsHits = 0;
+  /* mp3 가 없는 TTS 전용 슬롯 — 미리 표시해 404 요청·콘솔 오류 없이 바로 TTS 폴백 */
+  clipMissing.ask_num_compare = true; clipMissing.ask_bunny_only = true; clipMissing.ask_pattern_num = true;
+  clipMissing.ask_split_make = true; clipMissing.ask_split_pair = true; clipMissing.story_eat_left = true;
+  clipMissing.ask_coding2 = true; clipMissing.coding_more = true; clipMissing.scene_clear = true;
+  clipMissing.story_end = true; clipMissing.deco_done = true;
+
+  /* ── Web Audio 버퍼 캐시 ──
+     자주/연속으로 누르는 클립을 앱 시작 직후 백그라운드에서 fetch → decodeAudioData 로 메모리 캐시.
+     재생 시 AudioBufferSourceNode.start(0) 로 0ms 즉시 재생(빠른 연속 탭에서도 안 씹힘).
+     아직 디코드 전이면 HTMLAudioElement 로 즉시 폴백하고, 백그라운드 디코드는 계속 진행. */
+  var bufferCache = {};   /* name -> AudioBuffer */
+  var abCache = {};       /* name -> ArrayBuffer */
+  var clipLoading = {};   /* name -> true (fetch/decode 진행 중) */
+  var preloadQueue = [];
+  var preloadActive = 0;
+  var PRELOAD_MAX = 2;
+  var voiceSrc = null, voiceGain = null;
+  var HOT_CLIPS = [], ALL_CLIPS = [];
+  (function () {
+    var i, dirs, its, rest, HOT = HOT_CLIPS, ALL = ALL_CLIPS;
+    for (i = 1; i <= 20; i++) HOT.push('num_' + i);
+    for (i = 1; i <= 12; i++) HOT.push('cnt_' + i);
+    dirs = ['up', 'down', 'left', 'right'];
+    for (i = 0; i < dirs.length; i++) HOT.push('dir_' + dirs[i]);
+    its = ['bunny', 'strawberry', 'star', 'carrot', 'heart', 'donut', 'apple', 'candy', 'icecream', 'cat', 'dog', 'bear', 'frog', 'chick', 'panda', 'mushroom', 'cupcake', 'cherry', 'rainbow'];
+    for (i = 0; i < its.length; i++) HOT.push('item_' + its[i]);
+    for (i = 1; i <= 10; i++) HOT.push('praise_' + i);
+    HOT.push('full', 'coding_go', 'ask_count', 'ask_done', 'ask_pick_num', 'ask_compare', 'ask_pattern', 'retry_count', 'retry_pattern', 'win_left', 'win_right', 'coding_bump', 'coding_clear', 'mem_look', 'mem_match', 'sticker_new', 'sticker_again');
+    for (i = 0; i < HOT.length; i++) ALL.push(HOT[i]);
+    rest = ['ask_vend_add', 'ask_vend_fill', 'ask_big_count', 'ask_split', 'ask_make10', 'ask_coding', 'deco_start', 'voice_on', 'ch_picnic', 'ch_camp', 'ch_shop', 'story_share_left', 'story_add_more', 'story_cloud_left', 'story_shop_left', 'win_fill', 'retry_2', 'retry_3', 'retry_4', 'retry_5', 'level_up', 'round_clear', 'story_end_1', 'story_end_2', 'story_end_3'];
+    for (i = 0; i < rest.length; i++) ALL.push(rest[i]);
+  })();
 
   function getAudioEl() {
     if (!audioEl) {
@@ -1181,28 +1252,124 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     return audioEl;
   }
   function clipURL(name) { return AUDIO_BASE + name + '.mp3'; }
-  function unlockVoice() {
-    if (audioUnlocked) return;
-    var a = getAudioEl();
-    if (!a) return;
-    audioUnlocked = true;
+  function decodeClipBuffer(ab, cb) {
+    var called = false;
+    var ok = function (buf) { if (called) return; called = true; cb(buf || null); };
+    var fail = function () { if (called) return; called = true; cb(null); };
+    if (!AC || !AC.decodeAudioData) { fail(); return; }
     try {
-      a.muted = true;
-      a.src = SILENT_WAV;
-      var reset = function () {
-        try {
-          if (String(a.src || '').indexOf('data:audio/wav') === 0) { a.pause(); a.removeAttribute('src'); }
-          a.muted = false;
-        } catch (e) { try { a.muted = false; } catch (e2) {} }
+      var p = AC.decodeAudioData(ab, ok, fail);
+      if (p && typeof p.then === 'function') p.then(ok, fail);
+    } catch (e) { fail(); }
+  }
+  function pumpPreload() {
+    while (preloadActive < PRELOAD_MAX && preloadQueue.length) {
+      var n = preloadQueue.shift();
+      if (bufferCache[n] || clipLoading[n] || clipMissing[n]) continue;
+      startClipLoad(n);
+    }
+  }
+  function requestClip(name) {
+    if (bufferCache[name] || clipLoading[name] || clipMissing[name]) return;
+    if (preloadQueue.indexOf(name) >= 0) return;
+    preloadQueue.push(name);
+    pumpPreload();
+  }
+  function preloadClips() {
+    for (var i = 0; i < ALL_CLIPS.length; i++) requestClip(ALL_CLIPS[i]);
+  }
+  function startClipLoad(name) {
+    clipLoading[name] = true; preloadActive++;
+    var finished = false;
+    function finish() {
+      if (finished) return; finished = true;
+      clipLoading[name] = false; preloadActive--;
+      setTimeout(pumpPreload, 0);
+    }
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', clipURL(name), true);
+      xhr.responseType = 'arraybuffer';
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || finished) return;
+        var ab = null;
+        try { ab = xhr.response || null; } catch (e0) { ab = null; }
+        if (!ab || (xhr.status && xhr.status !== 200 && xhr.status !== 0)) { clipMissing[name] = true; finish(); return; }
+        abCache[name] = ab;
+        if (!AC) { finish(); return; }  /* 첫 터치로 AudioContext 생기면 unlockVoice 에서 디코드 */
+        decodeClipBuffer(ab, function (buf) {
+          if (buf) { bufferCache[name] = buf; clipMissing[name] = false; }
+          finish();
+        });
       };
-      var p = a.play();
-      if (p && typeof p.then === 'function') p.then(reset, function () { try { a.muted = false; } catch (e) {} });
-      else setTimeout(reset, 80);
-    } catch (e) { try { a.muted = false; } catch (e2) {} }
+      xhr.onerror = function () { if (!finished) { clipMissing[name] = true; finish(); } };
+      xhr.send();
+    } catch (e1) { clipMissing[name] = true; finish(); }
+  }
+  function decodeCachedClips() {
+    if (!AC) return;
+    for (var n in abCache) {
+      if (!abCache.hasOwnProperty(n)) continue;
+      if (bufferCache[n] || clipLoading[n]) continue;
+      (function (nm, ab) {
+        decodeClipBuffer(ab, function (buf) { if (buf) bufferCache[nm] = buf; });
+      })(n, abCache[n]);
+    }
+  }
+  function unlockVoice() {
+    ensureAudio();
+    try {
+      if (AC && AC.state === 'suspended' && AC.resume) { try { AC.resume(); } catch (e0) {} }
+      if (AC && AC.createBuffer) {
+        var sb = AC.createBuffer(1, 1, 22050);
+        var ss = AC.createBufferSource();
+        ss.buffer = sb; ss.connect(AC.destination);
+        if (ss.start) ss.start(0);
+      }
+    } catch (e1) {}
+    if (audioUnlocked) { decodeCachedClips(); preloadClips(); return; }
+    var a = getAudioEl();
+    audioUnlocked = true;
+    if (a) {
+      try {
+        a.muted = true;
+        a.src = SILENT_WAV;
+        var reset = function () {
+          try {
+            if (String(a.src || '').indexOf('data:audio/wav') === 0) { a.pause(); a.removeAttribute('src'); }
+            a.muted = false;
+          } catch (e) { try { a.muted = false; } catch (e2) {} }
+        };
+        var p = a.play();
+        if (p && typeof p.then === 'function') p.then(reset, function () { try { a.muted = false; } catch (e) {} });
+        else setTimeout(reset, 80);
+      } catch (e) { try { a.muted = false; } catch (e2) {} }
+    }
+    decodeCachedClips();
+    preloadClips();
+  }
+  function stopVoiceNode(fade) {
+    var src = voiceSrc, g = voiceGain;
+    voiceSrc = null; voiceGain = null;
+    if (!src) return;
+    try { src.onended = null; } catch (e0) {}
+    var f = (typeof fade === 'number') ? fade : 0.03;
+    try {
+      if (g && AC && g.gain && typeof AC.currentTime === 'number') {
+        var t = AC.currentTime;
+        try { g.gain.cancelScheduledValues(t); } catch (e1) {}
+        try { g.gain.setValueAtTime(g.gain.value, t); } catch (e2) {}
+        try { g.gain.linearRampToValueAtTime(0.0001, t + f); } catch (e3) {}
+        setTimeout(function () { try { src.stop(); } catch (e4) {} }, Math.round(f * 1000) + 30);
+        return;
+      }
+    } catch (e5) {}
+    try { src.stop(); } catch (e6) {}
   }
   function stopVoice() {
     voiceSeq++;
     if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+    stopVoiceNode(0.03);
     try { if (audioEl) { audioEl.onplaying = null; audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } } catch (e) {}
     try { if (synth) synth.cancel(); } catch (e) {}
   }
@@ -1213,7 +1380,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       it = seq[i];
       if (typeof it === 'string') ms += Math.round((CLIP_DUR[it] || (SLOT_TEXT[it] ? 1.6 : 1.1)) * 1000);
       else if (it && it.c) ms += Math.round((CLIP_DUR[it.c] || (SLOT_TEXT[it.c] ? 1.6 : 1.1)) * 1000);
-      else if (it && it.t) ms += Math.round(420 + String(it.t).length * 130);
+      else if (it && it.t) ms += Math.round((420 + String(it.t).length * 130));
     }
     return ms;
   }
@@ -1254,8 +1421,39 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     next();
   }
   function playClipItem(name, cb, id, cacheMissing) {
-    if (clipMissing[name]) { cb(false); return; }
+    if (clipMissing[name] && !bufferCache[name]) { cb(false); return; }
+    var ctx = AC;
+    var buf = bufferCache[name];
+    if (buf && ctx && ctx.createBufferSource) {
+      try {
+        if (ctx.state === 'suspended' && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
+        if (voiceSrc) stopVoiceNode(0.02);
+        if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+        try { if (audioEl) { audioEl.onplaying = null; audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } } catch (e1) {}
+        var src = ctx.createBufferSource();
+        var g = ctx.createGain();
+        src.buffer = buf;
+        try { g.gain.setValueAtTime(1, ctx.currentTime); } catch (e2) {}
+        src.connect(g); g.connect(ctx.destination);
+        var finished = false;
+        var finBuf = function (ok) {
+          if (finished) return; finished = true;
+          if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+          if (voiceSrc === src) { voiceSrc = null; voiceGain = null; }
+          try { src.onended = null; } catch (e3) {}
+          cb(ok);
+        };
+        src.onended = function () { finBuf(true); };
+        voiceSrc = src; voiceGain = g;
+        src.start(0);
+        bufHits++;
+        audioWatch = setTimeout(function () { if (!finished) finBuf(true); }, Math.round(((buf.duration || 2) * 1000) + 2500));
+        return;
+      } catch (e4) { /* 아래 HTMLAudioElement 폴백 */ }
+    }
+    if (ctx && !bufferCache[name] && !clipLoading[name] && !clipMissing[name]) requestClip(name);
     var a = getAudioEl(); if (!a) { cb(false); return; }
+    elHits++;
     if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
     var started = false, done = false;
     function fin(ok) {
@@ -1280,6 +1478,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     }, 1400);
   }
   function speakTTS(text, id, cb) {
+    ttsHits++;
     if (!synth) { cb(); return; }
     if (!koVoice) loadVoices();
     var called = false, timer = null;
@@ -1302,11 +1501,11 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   function speakText(text) { if (!state.voice) return; sayLine([{ t: String(text) }]); }
 
   /* 클립 헬퍼 */
-  /* 1~12는 기존 녹음 클립, 13~20은 num_13..20.mp3 가 있으면 그 클립, 없으면 TTS(NUM_WORD) 폴백 */
+  /* 숫자 1~20 은 모두 녹음 클립(num_1..20). '개' 세기는 1~12 만 녹음(cnt_1..12) — 13 이상은 TTS 폴백 */
   function numClip(n) { n = clamp(parseInt(n, 10) || 0, 1, 20); return { c: 'num_' + n, t: NUM_WORD[n] }; }
-  function cntClip(n) { n = clamp(parseInt(n, 10) || 0, 1, 20); return { c: 'cnt_' + n, t: NUM_CNT[n] }; }
-  var PRAISE_POOL = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6', 'praise_7', 'praise_8'];
-  var RETRY_POOL = ['retry_2', 'retry_3', 'retry_4'];
+  function cntClip(n) { n = clamp(parseInt(n, 10) || 0, 1, 20); if (n <= 12) return { c: 'cnt_' + n, t: NUM_CNT[n] }; return { t: NUM_CNT[n] }; }
+  var PRAISE_POOL = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6', 'praise_7', 'praise_8', 'praise_9', 'praise_10'];
+  var RETRY_POOL = ['retry_2', 'retry_3', 'retry_4', 'retry_5'];
   var lastPraise = '', lastRetry = '';
   function pickPraise() {
     var p, g = 0;
@@ -1319,8 +1518,8 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     lastRetry = p; return p;
   }
   function retrySeq(area) {
-    if (area === 'count') return [{ c: pick([ 'retry_count', 'retry_2', 'retry_3', 'retry_4' ]) }];
-    if (area === 'pattern') return [{ c: pick([ 'retry_pattern', 'retry_2', 'retry_3', 'retry_4' ]) }];
+    if (area === 'count') return [{ c: pick([ 'retry_count', 'retry_2', 'retry_3', 'retry_4', 'retry_5' ]) }];
+    if (area === 'pattern') return [{ c: pick([ 'retry_pattern', 'retry_2', 'retry_3', 'retry_4', 'retry_5' ]) }];
     return [{ c: pickRetry() }];
   }
 
@@ -1581,7 +1780,11 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   }
   function askLine(seq) {
     var pre = [];
-    if (active && active.mode === 'story' && active.roundIdx === 0 && active.scene && active.scene.line) pre.push({ t: active.scene.line });
+    if (active && active.mode === 'story' && active.roundIdx === 0 && active.scene) {
+      var ch = CHAPTERS[active.chapter];
+      if (active.sceneIdx === 0 && ch.intro) pre.push({ c: ch.intro });
+      else if (active.scene.line) pre.push({ t: active.scene.line });
+    }
     sayLine(pre.concat(seq || []));
   }
 
@@ -1990,6 +2193,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     active.relayoutDock = null;
     active.ask = function () {
       if (level === 5) askLine([{ c: 'ask_bunny_only' }]);
+      else if (level === 3 || level === 4) askLine([{ c: 'item_' + item }, { c: 'ask_big_count' }]);
       else askLine([{ c: 'item_' + item }, { c: 'ask_count' }]);
     };
   }
@@ -2080,7 +2284,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         b.classList.add('wrong');
         q.hadWrong = true;
         sfxSoft();
-        sayLine([{ c: pick(['retry_count', 'retry_2', 'retry_3', 'retry_4']) }]);
+        sayLine([{ c: pick(['retry_count', 'retry_2', 'retry_3', 'retry_4', 'retry_5']) }]);
       }
     });
     sayLine([{ c: 'ask_done' }]);
@@ -2450,10 +2654,15 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     active.layout = layoutCalcStory;
     active.relayoutDock = null;
     active.ask = function () {
-      var line;
+      var line, qc;
       if (op === 'two') line = q.a + '개가 있었는데, ' + q.b + '개를 나눠 주고 ' + q.c + '개를 더 받았어!';
       else line = th[op](q.a, q.b, q.item);
-      askLine([{ t: line }, { c: op === 'sub' ? 'story_eat_left' : 'story_add_more' }]);
+      if (op === 'add') qc = 'story_add_more';
+      else if (tid === 'picnic') qc = 'story_share_left';
+      else if (tid === 'sky') qc = 'story_cloud_left';
+      else if (tid === 'shop') qc = 'story_shop_left';
+      else qc = 'story_eat_left';
+      askLine([{ t: line }, { c: qc }]);
     };
     calcOptionsDock(q, level === 1 ? 3 : 4, level === 1 ? 9 : level === 2 ? 12 : level === 3 ? 15 : 20);
     var token = active.token, rid = active.roundId;
@@ -2552,6 +2761,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   function roundSplit(level, opts) {
     var q = { area: 'split', level: level, hadWrong: false, answered: false };
     var whole = (opts && opts.whole) ? opts.whole : null;
+    var full10 = whole === 10;
     var eff = whole ? Math.max(level, 3) : level;
     var n, k, ans, sig, tries = 0;
     if (eff <= 4) {
@@ -2592,7 +2802,8 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       active.layout = layoutSplit;
       active.relayoutDock = null;
       active.ask = function () {
-        if (n <= 12) askLine([numClip(n), numClip(k), { c: 'ask_split' }]);
+        if (full10) askLine([numClip(k), { c: 'ask_make10' }]);
+        else if (n <= 12) askLine([numClip(n), numClip(k), { c: 'ask_split' }]);
         else askLine([{ t: NUM_WORD[n] + '에서 ' + NUM_WORD[k] + '를 빼면 몇 일까?' }]);
       };
       calcOptionsDock(q, eff === 1 ? 3 : 4, eff === 1 ? 9 : eff === 2 ? 12 : eff === 3 ? 12 : 20);
@@ -2785,7 +2996,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     active.q = q;
     active.layout = layoutCoding;
     active.relayoutDock = layoutCodingDock;
-    active.ask = function () { askLine([{ c: level === 5 ? 'ask_coding2' : 'ask_coding' }]); };
+    active.ask = function () { askLine([{ c: 'ask_coding' }]); };
     renderCodingBoard(); renderCodingQueue();
     $('dpad').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.dir-btn') : null; if (!b) return;
@@ -2969,11 +3180,11 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     card.classList.remove('back'); card.classList.add('flip');
     card.innerHTML = spriteSVG(q.deck[i]);
     sfxTap();
-    sayLine([{ c: 'item_' + q.deck[i] }]);
     q.open.push({ i: i, el: card });
     if (q.open.length === 2) {
       var a = q.open[0], b = q.open[1];
       if (q.deck[a.i] === q.deck[b.i]) {
+        sayLine([{ c: 'item_' + q.deck[i] }, { c: 'mem_match' }]);
         q.open = [];
         a.el.classList.add('matched'); b.el.classList.add('matched');
         q.matchedCount++;
@@ -2982,6 +3193,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
           setTimeout(function () { if (active && active.q === q) sceneGameDone(); }, FAST ? 30 : 650);
         }
       } else {
+        sayLine([{ c: 'item_' + q.deck[i] }]);
         q.hadWrong = true; q.busy = true;
         sfxSoft();
         a.el.classList.add('miss'); b.el.classList.add('miss');
@@ -2990,6 +3202,8 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
           q.open = []; q.busy = false;
         }, FAST ? 30 : 850);
       }
+    } else {
+      sayLine([{ c: 'item_' + q.deck[i] }]);
     }
   }
 
@@ -3089,7 +3303,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     active.layout = null;
     active.relayoutDock = layoutDecorateDock;
     active.relayoutDock();
-    active.ask = function () { sayLine([{ t: scene.line }]); };
+    active.ask = function () { sayLine([{ c: 'deco_start' }]); };
     active.ask();
     $('decoTray').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.deco-tile') : null; if (!b) return;
@@ -3165,7 +3379,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       '<p class="clear-sub">' + ch.no + ' ' + ch.name + ' · ' + todayStr() + '</p>' +
       '<button type="button" class="big-btn" id="endOk">내일 또 만나!</button>' +
       '</div>', { closable: false });
-    sayLine([{ c: 'story_end' }]);
+    sayLine([{ c: 'story_end_1' }, { c: 'story_end_2' }, { c: 'story_end_3' }]);
     sfxWeek();
     $('endOk').addEventListener('click', function () { closeModal(false); goHome(); toast('오늘의 동화 완성! 내일 또 만나'); });
     updateHomeCards();
@@ -3368,7 +3582,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* ══════════ 21. 이벤트 연결 / 시작 ══════════ */
   function unlockOnce() { ensureAudio(); unlockVoice(); }
   document.addEventListener('pointerdown', unlockOnce, { passive: true });
-  document.addEventListener('touchstart', unlockVoice, { passive: true });
+  document.addEventListener('touchstart', unlockOnce, { passive: true });
 
   homeGrid.addEventListener('click', function (e) {
     var card = e.target.closest ? e.target.closest('.mode-card') : null; if (!card) return;
@@ -3399,6 +3613,8 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   layoutHomeArts();
   setTimeout(layoutHomeArts, 60);
   applyTheme('sky');
+  /* 앱 시작 직후 백그라운드로 클립 미리 받기(핫 클립 먼저) → 첫 터치에 디코드 */
+  setTimeout(function () { try { preloadClips(); } catch (e) {} }, 60);
 
   // 확인용 읽기 전용 훅 (화면에는 보이지 않음)
   window.__danaMathDebug = {
@@ -3407,7 +3623,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     getDiag: function () { return diag; },
     setFast: function (b) { FAST = !!b; },
     getVoice: function () { return koVoice ? { name: koVoice.name, lang: koVoice.lang } : null; },
-    getAudioState: function () { return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null }; },
+    getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
     hooks: {
       startPlay: startPlay, startStory: startStory, goHome: goHome, runScene: runScene,
       onSolved: onSolved, sceneGameDone: sceneGameDone, openDashboard: openDashboard,
