@@ -821,16 +821,230 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       u.volume = 1;
       if (opts && opts.onstart) u.onstart = opts.onstart;
       if (opts && opts.onend) u.onend = opts.onend;
+      lastSpeakMs = Math.max(500, Math.min(4500, 350 + String(text).length * 110));
       synth.speak(u);
       return u;
     } catch (e) { return null; }
   }
+  /* ── 6-1. 엄마 녹음 클립 (audio/*.mp3, HTMLAudioElement) — 구형 iPad Safari 호환 ── */
+  var AUDIO_BASE = 'audio/';
+  /* 1샘플 무음 WAV: 첫 터치에서 iOS 오디오 잠금을 풀 때만 쓴다 */
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQQAAAAAAA==';
+  var audioEl = null, audioUnlocked = false, voiceSeq = 0, audioWatch = null, lastSpeakMs = 0;
+  /* 녹음 클립 길이(초) — 다음 문제로 넘기기 전에 칭찬 말이 끊기지 않게 기다리는 데 쓴다 */
+  var CLIP_DUR = {num_1:0.81, num_2:0.8, num_3:0.83, num_4:0.82, num_5:0.87, num_6:0.94, num_7:0.89, num_8:0.93, num_9:0.86, num_10:0.91, num_11:0.9, num_12:0.91, cnt_1:0.82, cnt_2:0.91, cnt_3:1.01, cnt_4:1.08, cnt_5:1.04, cnt_6:1.23, cnt_7:1.17, cnt_8:1.24, cnt_9:1.33, cnt_10:1.28, cnt_11:1.24, cnt_12:1.09, ask_count:3.0, ask_done:2.03, ask_pick_num:2.15, ask_compare:2.9, ask_pattern:1.2, ask_vend_add:2.11, ask_vend_fill:3.58, full:1.09, voice_on:1.53, praise_1:1.11, praise_2:0.87, praise_3:1.93, win_left:3.21, win_right:3.18, win_fill:1.74, retry_count:3.58, retry_pattern:3.92, sticker_new:1.15, sticker_again:1.02, week_done:4.35, all_done:4.12, item_bunny:0.89, item_strawberry:1.06, item_star:0.91, item_carrot:0.94, item_heart:0.81, item_donut:0.65, item_apple:0.75, item_candy:0.85, item_icecream:0.94, item_cat:1.04, item_dog:1.01, item_bear:1.12, item_frog:1.04, item_chick:1.09, item_panda:1.03, item_mushroom:1.06, item_cupcake:1.5, item_cherry:0.92, item_rainbow:1.35};
+  function clipsDurationMs(clips) {
+    var ms = 0;
+    for (var i = 0; i < clips.length; i++) {
+      var c = typeof clips[i] === 'string' ? clips[i] : clips[i].c;
+      ms += Math.round((CLIP_DUR[c] || 0.9) * 1000);
+    }
+    return ms;
+  }
+
+  function getAudioEl() {
+    if (!audioEl) {
+      try {
+        audioEl = new Audio();
+        audioEl.preload = 'auto';
+        audioEl.setAttribute('playsinline', '');
+        audioEl.setAttribute('webkit-playsinline', '');
+      } catch (e) { audioEl = null; }
+    }
+    return audioEl;
+  }
+  function clipURL(name) { return AUDIO_BASE + name + '.mp3'; }
+
+  function unlockVoice() {
+    if (audioUnlocked) return;
+    var a = getAudioEl();
+    if (!a) return;
+    audioUnlocked = true;
+    try {
+      a.muted = true;
+      a.src = SILENT_WAV;
+      var reset = function () {
+        try {
+          if (String(a.src || '').indexOf('data:audio/wav') === 0) { a.pause(); a.removeAttribute('src'); }
+          a.muted = false;
+        } catch (e) { try { a.muted = false; } catch (e2) {} }
+      };
+      var p = a.play();
+      if (p && typeof p.then === 'function') p.then(reset, function () { try { a.muted = false; } catch (e) {} });
+      else reset();
+    } catch (e) { try { a.muted = false; } catch (e2) {} }
+  }
+
+  function stopVoice() {
+    voiceSeq++;
+    if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+    try { if (audioEl) { audioEl.onplaying = null; audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } } catch (e) {}
+    try { if (synth) synth.cancel(); } catch (e) {}
+  }
+
+  /* 클립 배열을 차례로 재생. clips 항목: 'num_1' 문자열 또는 { c:'item_bunny', onstart, onend }
+     아무 클립도 시작 못 하면(파일 없음·로드 실패) onFail 로 TTS 폴백을 부른다. */
+  function playClips(clips, onFail) {
+    var a = getAudioEl();
+    if (!a || !clips || !clips.length) { if (onFail) onFail(); return false; }
+    var seq = ++voiceSeq;
+    if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+    try { if (synth) synth.cancel(); } catch (e) {}
+    var idx = 0, startedAny = false;
+    function cleanup() {
+      if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+      try { a.onplaying = null; a.onended = null; a.onerror = null; } catch (e) {}
+    }
+    function failAll() {
+      if (seq !== voiceSeq) return;
+      voiceSeq++;
+      cleanup();
+      if (onFail) { try { onFail(); } catch (e) {} }
+    }
+    function next() {
+      if (seq !== voiceSeq) return;
+      if (idx >= clips.length) { cleanup(); return; }
+      var item = clips[idx++];
+      if (typeof item === 'string') item = { c: item };
+      var started = false;
+      function begin() {
+        if (started || seq !== voiceSeq) return;
+        started = true; startedAny = true;
+        if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+        try { if (item.onstart) item.onstart(); } catch (e) {}
+      }
+      function advance() {
+        if (seq !== voiceSeq) return;
+        if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+        try { if (item.onend) item.onend(); } catch (e) {}
+        next();
+      }
+      function skip() {
+        if (seq !== voiceSeq) return;
+        if (startedAny) advance(); else failAll();
+      }
+      a.onplaying = begin;
+      a.onended = function () { if (started) advance(); };
+      a.onerror = function () { if (!started) skip(); };
+      try {
+        if (a.muted) a.muted = false;
+        a.src = clipURL(item.c);
+        var p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(function () { if (!started) skip(); });
+      } catch (e) { skip(); return; }
+      audioWatch = setTimeout(function () {
+        if (seq !== voiceSeq || started) return;
+        skip();
+      }, 1400);
+    }
+    next();
+    return true;
+  }
+
+  function speakClips(clips, opts) {
+    if (!state.voice) return;
+    stopVoice();
+    lastSpeakMs = clipsDurationMs(clips);
+    var fb = opts && opts.fallback;
+    if (!playClips(clips, fb)) { if (fb) fb(); }
+  }
+
+  function itemIdByName(nm) {
+    for (var id in SPR) {
+      if (SPR.hasOwnProperty(id) && id !== 'hand' && SPR[id].name === nm) return id;
+    }
+    return null;
+  }
+  function numWordIndex(t) {
+    for (var i = 1; i < NUM_WORD.length; i++) if (NUM_WORD[i] === t) return i;
+    return 0;
+  }
+  function numCntIndex(t) {
+    for (var i = 1; i < NUM_CNT.length; i++) if (NUM_CNT[i] === t) return i;
+    return 0;
+  }
+  /* 원래 TTS 문장을 녹음 클립 배열로 바꿔 준다. 짝이 없으면 null → TTS. */
+  function resolveClips(text) {
+    if (!text) return null;
+    var t = String(text), n, m, id;
+    n = numWordIndex(t);
+    if (n) return ['num_' + n];
+    n = numCntIndex(t);
+    if (n) return ['cnt_' + n];
+    id = itemIdByName(t);
+    if (id) return ['item_' + id];
+
+    if (t === '어느 쪽이 더 많아? 왼쪽? 오른쪽?') return ['ask_compare'];
+    if (t === '다음엔 뭐가 올까?' || t === '다음은 뭘까?') return ['ask_pattern'];
+    if (t === '몇 개일까? 숫자를 눌러 봐!') return ['ask_pick_num'];
+    if (t === '다 세었어! 몇 개일까?') return ['ask_done'];
+    if (t === '다 찼어!') return ['full'];
+    if (t === '음성 안내를 켰어요' || t === '음성 안내를 켰어요!') return ['voice_on'];
+    if (t === '음, 다시 세어 볼까? 하나씩 눌러 봐!') return ['retry_count'];
+    if (t === '음, 다시 볼까? 처음부터 하나씩 읽어 봐!') return ['retry_pattern'];
+    if (t === '맞았어! 왼쪽이 더 많아!') return ['win_left'];
+    if (t === '맞았어! 오른쪽이 더 많아!') return ['win_right'];
+    if (t.indexOf('딱 ') === 0 && t.indexOf('! 고마워!') > 0) return ['win_fill'];
+
+    if (t.indexOf('10주 완성') === 0) return ['all_done'];
+    if (/^[0-9]+주차 완성!/.test(t)) return ['week_done'];
+
+    // 칭찬 + 개수/그림이름: "맞았어! 다섯 개" · "정답! 세 개!" · "맞았어! 다음은 토끼!"
+    m = /^(맞았어!|정답!|와, 맞았어!)\s+(.+?)!?$/.exec(t);
+    if (m) {
+      var pk = m[1] === '정답!' ? 'praise_2' : (m[1] === '와, 맞았어!' ? 'praise_3' : 'praise_1');
+      if (m[2].indexOf('다음은 ') === 0) {
+        id = itemIdByName(m[2].slice(4));
+        if (id) return [pk, 'item_' + id];
+      }
+      n = numCntIndex(m[2]);
+      if (n) return [pk, 'cnt_' + n];
+      return null;
+    }
+
+    // "토끼가 몇 개일까? 하나씩 눌러서 세어 봐!"
+    m = /^(.+?)(?:가|이) 몇 개일까\? 하나씩 눌러서 세어 봐!$/.exec(t);
+    if (m) {
+      id = itemIdByName(m[1]);
+      if (id) return ['item_' + id, 'ask_count'];
+      return ['ask_count'];
+    }
+    // "네 개랑 한 개! 다 넣으면 몇 개일까?"
+    m = /^(.+?)랑 (.+?)! 다 넣으면 몇 개일까\?$/.exec(t);
+    if (m) {
+      var ca = numCntIndex(m[1]), cb = numCntIndex(m[2]);
+      var arr = [];
+      if (ca) arr.push('cnt_' + ca);
+      if (cb) arr.push('cnt_' + cb);
+      arr.push('ask_vend_add');
+      return arr;
+    }
+    // "토끼가 네 개 주세요! 하나씩 접시에 담아 봐!" → 녹음은 숫자 없이 "토끼가 간식 주세요! ..."
+    if (/^토끼가 .+ 주세요! 하나씩 접시에 담아 봐!$/.test(t)) return ['ask_vend_fill'];
+
+    // 스티커 공개: "딸기 스티커! 새 스티커야!" / "딸기 스티커! "
+    m = /^(.+) 스티커!/.exec(t);
+    if (m) {
+      id = itemIdByName(m[1]);
+      if (id) return ['item_' + id, t.indexOf('새 스티커야') >= 0 ? 'sticker_new' : 'sticker_again'];
+    }
+    return null;
+  }
+
   function speak(text, opts) {
     if (!state.voice) return null;
-    if (synth) { try { if (!opts || opts.cancel !== false) synth.cancel(); } catch (e) {} }
+    var clips = resolveClips(text);
+    if (clips && clips.length) {
+      stopVoice();
+      lastSpeakMs = clipsDurationMs(clips);
+      var fb = function () { if (state.voice) utter(text, opts); };
+      if (!playClips(clips, fb)) return utter(text, opts);
+      return null;
+    }
+    stopVoice();
     return utter(text, opts);
   }
-  function stopSpeak() { try { if (synth) synth.cancel(); } catch (e) {} }
+  function stopSpeak() { stopVoice(); }
 
   /* ══════════ 7. 작은 유틸 ══════════ */
   function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
@@ -995,7 +1209,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     if (modeChip) { modeChip.classList.remove('hop'); void modeChip.offsetWidth; modeChip.classList.add('hop'); }
     speak(praise, { rate: 1 });
     var capsule = state.stars % 10 === 0;
-    var wait = capsule ? 1050 : 1550;
+    var wait = capsule ? 1050 : Math.max(1550, Math.min(3300, lastSpeakMs + 250));
     setTimeout(function () {
       if (!active || active.token !== token || active.roundId !== rid) return;
       var after = function () {
@@ -1266,7 +1480,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       setTimeout(function () {
         if (!active || active.token !== token || active.roundId !== rid) return;
         showCountOptions(num);
-      }, 560);
+      }, Math.max(560, Math.min(1400, lastSpeakMs + 120)));
     }
   }
   function showCountOptions() {
@@ -1485,20 +1699,33 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     seq.style.setProperty('--cols', cols);
   }
   function readPattern() {
-    if (!active || !active.pat || !synth || !state.voice) return;
-    try { synth.cancel(); } catch (e) {}
+    if (!active || !active.pat || !state.voice) return;
     var cells = document.querySelectorAll('#seq .seq-cell[data-i]');
+    var clips = [], ttsList = [];
     for (var i = 0; i < cells.length; i++) {
       (function (cell, i) {
         var id = active.pat.seq5[i];
-        utter(SPR[id].name, {
-          rate: 1,
+        clips.push({
+          c: 'item_' + id,
           onstart: function () { cell.classList.add('speaking'); },
           onend: function () { cell.classList.remove('speaking'); }
         });
+        ttsList.push({ text: SPR[id].name, cell: cell });
       })(cells[i], i);
     }
-    utter('다음엔 뭐가 올까?', { rate: 1 });
+    clips.push({ c: 'ask_pattern' });
+    ttsList.push({ text: '다음엔 뭐가 올까?', cell: null });
+    speakClips(clips, { fallback: function () {
+      if (!synth) return;
+      for (var k = 0; k < ttsList.length; k++) {
+        (function (it) {
+          utter(it.text, { rate: 1,
+            onstart: function () { if (it.cell) it.cell.classList.add('speaking'); },
+            onend: function () { if (it.cell) it.cell.classList.remove('speaking'); }
+          });
+        })(ttsList[k]);
+      }
+    } });
   }
 
   /* ══════════ 16. 모드 4 — 자판기 간식 ══════════ */
@@ -1616,7 +1843,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       setTimeout(function () {
         if (!active || active.token !== token || active.roundId !== rid) return;
         speak('다 세었어! 몇 개일까?');
-      }, 520);
+      }, Math.max(520, Math.min(1400, lastSpeakMs + 120)));
     }
   }
   function vRoundFill(fillMax) {
@@ -1706,7 +1933,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         for (var i = 0; i < slots.length; i++) slots[i].classList.add('win');
         var oc = $('orderCard'); if (oc) { oc.classList.remove('hop'); void oc.offsetWidth; oc.classList.add('hop'); }
         celebrate($('slots'), '딱 ' + NUM_CNT[v.target] + '! 고마워!', nextRound);
-      }, 480);
+      }, Math.max(480, Math.min(1400, lastSpeakMs + 120)));
     }
   }
 
@@ -1942,8 +2169,9 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   }
 
   /* ══════════ 19. 이벤트 연결 / 시작 ══════════ */
-  function unlockOnce() { ensureAudio(); }
+  function unlockOnce() { ensureAudio(); unlockVoice(); }
   document.addEventListener('pointerdown', unlockOnce, { passive: true });
+  document.addEventListener('touchstart', unlockVoice, { passive: true });
 
   homeGrid.addEventListener('click', function (e) {
     var card = e.target.closest('.mode-card'); if (!card) return;
@@ -1987,7 +2215,9 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     getActive: function () { return active; },
     weeks: WEEKS,
     getVoice: function () { return koVoice ? { name: koVoice.name, lang: koVoice.lang } : null; },
-    hooks: { next: nextRound, gen: generateRound, start: startMode, layoutArts: layoutHomeArts, voices: loadVoices }
+    getAudioState: function () { return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null }; },
+    resolveClips: resolveClips,
+    hooks: { next: nextRound, gen: generateRound, start: startMode, layoutArts: layoutHomeArts, voices: loadVoices, unlockVoice: unlockVoice }
   };
 })();
 </script>
