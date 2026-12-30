@@ -871,7 +871,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
       };
       var p = a.play();
       if (p && typeof p.then === 'function') p.then(reset, function () { try { a.muted = false; } catch (e) {} });
-      else reset();
+      else setTimeout(reset, 80);
     } catch (e) { try { a.muted = false; } catch (e2) {} }
   }
 
