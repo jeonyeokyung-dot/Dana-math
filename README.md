@@ -1,9 +1,14 @@
-# 단아의 토끼 수학 동화 (v6.1 · 기계음 0% · 수 가르기 직관 개편 · 엄마 목소리 198클립 100%)
+# 단아의 토끼 수학 동화 (v6.1.1 · 구형 iPad 홈 카드 폭 수정 · 기계음 0% · 엄마 목소리 198클립 100%)
 
 단아가 손가락으로 톡톡 누르며 수 세기·비교·패턴·상황극 더하기빼기·수 가르기·토끼 코딩을 배우고,
 숲속 친구들과 함께 **1화부터 6화까지 이어지는 그림책 모험**(숲속 소풍 → 별빛 연못 캠핑 → 당근 텃밭과 보물상자 → 비 오는 날과 무지개 다리 → 숲속 빵집과 도토리 계산 → 눈꽃 생일 파티)을 끝까지 해내는 놀이책입니다.
 놀이마다 Lv.1~5 적응형 레벨(3연속 정답 레벨 업, 2연속 오답 레벨 다운)이 자동으로 맞춰지고,
 별·스티커·레벨·동화 완료 기록은 이 기기의 브라우저에 자동 저장됩니다.
+
+## v6.1.1 — 구형 iPad Safari 홈 카드 폭 찌그러짐 긴급 수정 (?v=15)
+- **원인**: 구형 iPad Safari(WebKit)가 `<button class="mode-card">`에 UA 기본값 `align-items: center`를 적용하는데, v6.1 `.mode-card`는 `display: flex; flex-direction: column`만 지정하고 `align-items: stretch`가 없어 자식 `.card-win`이 내용 최소 폭으로 좁아졌습니다(큰 수 세기·양 비교·패턴 탐정·수 가르기·토끼 길 찾기가 세로 띠처럼 찌그러짐, 사진 확인 완료).
+- **수정**: `<style>` 맨 끝(최우선)에 방어 규칙 추가 — `.home-grid { width: 100%; justify-items: stretch; align-items: stretch; }`, `.mode-card { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: stretch; align-items: stretch; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; }`, `.mode-card > .card-win { width: 100%; align-self: stretch; flex: 1 1 auto; min-width: 0; box-sizing: border-box; }`, `.mode-card > .card-label { width: 100%; align-self: stretch; box-sizing: border-box; }`. 같은 `<button>` + 세로 flex 카드인 `.shelf-book`(1~6화 책장)·`.shelf-grid`도 동일하게 `align-items: stretch; width: 100%` 보강(가운데 정렬 의도인 `.num-card`·`.hx-opt`·`.bk-tile`은 그대로). JS·문법 변경 없음(ES5 유지), 금지 CSS(`@container`·`cqw`·`dvh`·`aspect-ratio`·`place-items`·`inset`) 0건.
+- **검증**: Playwright Chromium으로 1024×768·768×1024·390×844에서 `button.mode-card` computed `align-items: stretch`, `.card-win` `align-self: stretch`, 6개 카드 모두 그리드 칼럼과 같은 폭(±0.1px 이내, 실측 1024×768 324px · 768×1024 238.7px · 390×844 178px) 확인. 구형 WebKit UA `button { align-items: center }` 강제 주입 시뮬레이션에서 v6.1은 카드 폭 [86, 158.1, 254, 256.5, 106, 129.6]px로 실제 아이패드 사진과 동일하게 재현됐고, v6.1.1은 같은 조건에서도 6개 모두 324px로 꽉 찼습니다. 콘솔 오류 0, HTTP 404·4xx 0, 6개 놀이 화면 진입 정상.
 
 ## v6.1 — 기계음 0% · 수 가르기 직관 개편 · 딩동댕/딩동댕동 (?v=14)
 - **새 엄마 목소리 18클립**(`op_add`·`op_sub`·`q_eq_what`·`op_from`·`op_sub_what`·`q_what`·`op_is`·`op_make`·`split_tap`·`split_left`·`split_acorn`·`split_win`·`oops_next`·`coding_first`·`deco_first`·`diag_done`·`dingdong`·`dingdongdong`): 76.4초 통녹음(`음성 261231_152231`)을 `-42dB` 무음 감지(d=0.30)로 20발화 구간으로 나누고 faster-whisper `small`(ko) 전수 전사로 대조했습니다. 9번("하나씩 톡톡 눌러서 두 접시에 나눠 담아 봐!")은 두 번 녹음돼 있어 마지막 완독 테이크(29.52~32.57초)를 채택했습니다. 앞 0.08초·뒤 0.34초 여백, `loudnorm I=-16 TP=-1.5`, 모노 24kHz 48kbps MP3, 18개 모두 끝 80ms RMS ≤ -65.8dB(무음) 검증, 총 222KB. 페이지 안 `EMBED_CLIPS`(109 → 127개)에 임베드, 클립 총 198개.
