@@ -1827,6 +1827,11 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
 (function () {
   'use strict';
 
+  /* v17 (?v=17) — 구형 iPad Safari 오디오 끊김 수정:
+     1) AC.state !== 'running'(suspended·interrupted) 전역 복구 + visibility/pageshow/전역 터치 재개
+     2) 공용 <audio> muted 고착 방지(SILENT_WAV reset 보장·300ms 안전 타이머·재생 직전 muted=false volume=1)
+     3) decodeAudioData 의 ArrayBuffer detach 방지(복사본 디코드 + detach 된 abCache 재로드) */
+
   /* ══════════ 1. v5 수채화 스티커 (피비 월 그림책 스티커) ══════════ */
   var STICKERS = window.__DANA_STICKERS || {};
   /* 논리 id → 스티커 그림 키. 기존 저장값·목소리 클립(item_<id>)·문제 풀을 그대로 이어 쓴다. */
@@ -2258,11 +2263,13 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
         var Ctx = window.AudioContext || window.webkitAudioContext;
         if (Ctx) AC = new Ctx();
       }
-      if (AC && AC.state === 'suspended' && AC.resume) { try { AC.resume(); } catch (e) {} }
+      if (AC && AC.state !== 'running' && AC.resume) { try { AC.resume(); } catch (e) {} }
+      try { if (typeof navigator !== 'undefined' && navigator.audioSession) { navigator.audioSession.type = 'playback'; } } catch (eAS) {}
     } catch (e) {}
   }
   function tone(freq, start, dur, type, vol) {
     if (!AC || !state.sound) return;
+    try { if (AC.state !== 'running' && AC.resume) { try { AC.resume(); } catch (eR) {} } } catch (eR0) {}
     try {
       var t0 = AC.currentTime + (start || 0);
       var o = AC.createOscillator(), g = AC.createGain();
@@ -2540,8 +2547,13 @@ var SLOT_TEXT = {
     var ok = function (buf) { if (called) return; called = true; cb(buf || null); };
     var fail = function () { if (called) return; called = true; cb(null); };
     if (!AC || !AC.decodeAudioData) { fail(); return; }
+    /* v17: iOS Safari decodeAudioData 는 넘긴 ArrayBuffer 를 detach(byteLength 0) 한다.
+       원본 abCache[name] 이 비면 재시도·재디코드가 전부 실패하므로 복사본을 디코드한다. */
+    var copy = null;
+    try { copy = (ab && ab.slice) ? ab.slice(0) : ab; } catch (eC) { copy = ab; }
+    if (!copy || (typeof copy.byteLength === 'number' && copy.byteLength === 0)) { fail(); return; }
     try {
-      var p = AC.decodeAudioData(ab, ok, fail);
+      var p = AC.decodeAudioData(copy, ok, fail);
       if (p && typeof p.then === 'function') p.then(ok, fail);
     } catch (e) { fail(); }
   }
@@ -2553,6 +2565,7 @@ var SLOT_TEXT = {
     }
   }
   function requestClip(name) {
+    if (abCache[name] && abCache[name].byteLength === 0) { try { delete abCache[name]; } catch (eAB) {} }  /* v17: detach 된 버퍼는 버리고 다시 받는다 */
     if (bufferCache[name] || clipLoading[name] || clipMissing[name]) return;
     if (preloadQueue.indexOf(name) >= 0) return;
     preloadQueue.push(name);
@@ -2562,6 +2575,7 @@ var SLOT_TEXT = {
     for (var i = 0; i < ALL_CLIPS.length; i++) requestClip(ALL_CLIPS[i]);
   }
   function startClipLoad(name) {
+    if (abCache[name] && abCache[name].byteLength === 0) { try { delete abCache[name]; } catch (eAB0) {} }  /* v17: detach 된 버퍼는 재로드 */
     if (EMBED_CLIPS[name]) {
       clipLoading[name] = true; preloadActive++;
       var doneE = false;
@@ -2603,6 +2617,7 @@ var SLOT_TEXT = {
     if (!AC) return;
     for (var n in abCache) {
       if (!abCache.hasOwnProperty(n)) continue;
+      if (!abCache[n] || abCache[n].byteLength === 0) { try { delete abCache[n]; } catch (eAB1) {} continue; }  /* v17: detach 된 버퍼는 재로드 대상 */
       if (bufferCache[n] || clipLoading[n]) continue;
       (function (nm, ab) {
         decodeClipBuffer(ab, function (buf) { if (buf) bufferCache[nm] = buf; });
@@ -2612,7 +2627,7 @@ var SLOT_TEXT = {
   function unlockVoice() {
     ensureAudio();
     try {
-      if (AC && AC.state === 'suspended' && AC.resume) { try { AC.resume(); } catch (e0) {} }
+      if (AC && AC.state !== 'running' && AC.resume) { try { AC.resume(); } catch (e0) {} }
       if (AC && AC.createBuffer) {
         var sb = AC.createBuffer(1, 1, 22050);
         var ss = AC.createBufferSource();
@@ -2627,16 +2642,22 @@ var SLOT_TEXT = {
       try {
         a.muted = true;
         a.src = SILENT_WAV;
+        var resetDone = false;
         var reset = function () {
+          if (resetDone) return; resetDone = true;
           try {
             if (String(a.src || '').indexOf('data:audio/wav') === 0) { a.pause(); a.removeAttribute('src'); }
-            a.muted = false;
-          } catch (e) { try { a.muted = false; } catch (e2) {} }
+          } catch (e) {}
+          try { a.muted = false; a.volume = 1; } catch (e2) {}
         };
+        var safeReset = function () { setTimeout(reset, 0); };
         var p = a.play();
-        if (p && typeof p.then === 'function') p.then(reset, function () { try { a.muted = false; } catch (e) {} });
+        /* v17: 성공(.then)·실패(.catch) 어느 쪽이든 reset 을 실행하고, promise 가 끝내 안 풀려도
+           300ms 안전 타이머로 muted=false 고착을 막는다. */
+        if (p && typeof p.then === 'function') p.then(safeReset, safeReset);
         else setTimeout(reset, 80);
-      } catch (e) { try { a.muted = false; } catch (e2) {} }
+        setTimeout(reset, 300);
+      } catch (e) { try { a.muted = false; a.volume = 1; } catch (e2) {} }
     }
     decodeCachedClips();
     preloadClips();
@@ -2752,7 +2773,7 @@ var SLOT_TEXT = {
     var buf = bufferCache[name];
     if (buf && ctx && ctx.createBufferSource) {
       try {
-        if (ctx.state === 'suspended' && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
+        if (ctx.state !== 'running' && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
         if (voiceSrc) stopVoiceNode(0.02);
         if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
         try { if (audioEl) { audioEl.onplaying = null; audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } } catch (e1) {}
@@ -2799,7 +2820,8 @@ var SLOT_TEXT = {
     a.onended = function () { fin(true); };
     a.onerror = function () { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); };
     try {
-      if (a.muted) a.muted = false;
+      /* v17: 공용 <audio> 는 실제 재생 직전에 항상 muted=false·volume=1 강제 (SILENT_WAV 잠금 잔재 차단) */
+      a.muted = false; a.volume = 1;
       a.src = EMBED_CLIPS[name] || clipURL(name);
       var p = a.play();
       if (p && typeof p.catch === 'function') p.catch(function () { if (!started) { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); } });
@@ -5885,6 +5907,19 @@ var SLOT_TEXT = {
   function unlockOnce() { ensureAudio(); unlockVoice(); }
   document.addEventListener('pointerdown', unlockOnce, { passive: true });
   document.addEventListener('touchstart', unlockOnce, { passive: true });
+  /* v17: 화면 잠금·탭 전환·전화 수신 등으로 AudioContext 가 'interrupted' 가 된 뒤
+     어떤 입력에서든 즉시 running 으로 되돌린다(전역 capture, passive). */
+  function nudgeAudio() {
+    try {
+      if (AC && AC.state !== 'running' && AC.resume) { AC.resume(); }
+    } catch (eN) {}
+  }
+  document.addEventListener('touchstart', nudgeAudio, { passive: true, capture: true });
+  document.addEventListener('pointerdown', nudgeAudio, { passive: true, capture: true });
+  window.addEventListener('pageshow', function () {
+    nudgeAudio();
+    try { if (audioUnlocked) decodeCachedClips(); } catch (ePS) {}
+  });
 
   /* v7: 만질 때마다 젤리 손맛 + 탭 위치 별/하트 팝 */
   var JELLY_SEL = '.num-card, .opt-tile, .item, .whole-it, .placed-it, .splate, .plate, .seq-cell, .mode-card, .shelf-book, .shelf-btn, .adventure-btn, .dir-btn, .undo-btn, .go-btn, .big-btn, .ar-btn, .deco-tile, .deco-done, .hx-opt, .mem-card, .seqm-cell, .icon-btn, .star-badge, .say-btn';
@@ -5935,7 +5970,11 @@ var SLOT_TEXT = {
     var plate = t && t.closest ? t.closest('.plate') : null;
     if (plate) { e.preventDefault(); onPlatePick(plate.dataset.side); }
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) stopVoice(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopVoice(); return; }
+    nudgeAudio();  /* v17: 화면 복귀 시 즉시 AudioContext 재개 */
+    try { if (audioUnlocked) decodeCachedClips(); } catch (eVC) {}
+  });
 
   setViewportH();
   updateStarUI(false);
@@ -5955,6 +5994,7 @@ var SLOT_TEXT = {
     getVoice: function () { return koVoice ? { name: koVoice.name, lang: koVoice.lang } : null; },
     lastSay: function () { return lastSaySeq; },
     getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
+    audioRefs: function () { return { ac: AC, el: audioEl, ab: abCache, buffers: bufferCache }; },
     hooks: {
       startPlay: startPlay, startStory: startStory, goHome: goHome, runScene: runScene,
       loadProg: loadProg, resumeProg: resumeProg, clearProg: clearProg, showResumeModal: showResumeModal,
@@ -5976,6 +6016,7 @@ var SLOT_TEXT = {
       illus: function () { return ILLUS; },
       applyHint: applyHint,
       clipOk: function (n) { return !!bufferCache[n]; },
+      ensureAudio: ensureAudio, nudgeAudio: nudgeAudio, decodeClip: decodeClipBuffer, playClip: playClipItem,
       say: function (seq) { sayLine(seq); },
       stopVoice: stopVoice,
       sprite: spriteSVG,

@@ -1,9 +1,19 @@
-# 단아의 토끼 수학 동화 (v7 · ?v=16 · 중복 0 · Lv.2½ 적응형 · 정답 손맛/콤보 · 그림책 애니메이션 · 엄마 목소리 198클립 100%)
+# 단아의 토끼 수학 동화 (v7 · ?v=17 · 중복 0 · Lv.2½ 적응형 · 정답 손맛/콤보 · 그림책 애니메이션 · 엄마 목소리 198클립 100%)
 
 단아가 손가락으로 톡톡 누르며 수 세기·비교·패턴·상황극 더하기빼기·수 가르기·토끼 코딩을 배우고,
 숲속 친구들과 함께 **1화부터 6화까지 이어지는 그림책 모험**(숲속 소풍 → 별빛 연못 캠핑 → 당근 텃밭과 보물상자 → 비 오는 날과 무지개 다리 → 숲속 빵집과 도토리 계산 → 눈꽃 생일 파티)을 끝까지 해내는 놀이책입니다.
 놀이마다 Lv.1~5 적응형 레벨(3연속 정답 레벨 업, 2연속 오답 레벨 다운)이 자동으로 맞춰지고,
 별·스티커·레벨·동화 완료 기록은 이 기기의 브라우저에 자동 저장됩니다.
+
+## v7.1 — 구형 아이패드 Safari 오디오 끊김("나온다 → 안 나온다") 수정 (?v=17)
+- **원인 1 — AudioContext 가 `suspended` 말고 `interrupted` 로 멈춤**: iOS Safari 는 화면 잠금·탭 전환·전화/알림·제어 센터를 오가면 AudioContext 를 `interrupted` 상태로 만들었다가 소리 요청이 없으면 그대로 둡니다. 기존 코드는 `AC.state === 'suspended'` 일 때만 `AC.resume()` 을 불러 `interrupted` 를 되살리지 못했습니다.
+  - **수정**: `ensureAudio()` · `unlockVoice()` · `tone()` · 버퍼 재생 직전(`playClipItem`) 모두 `AC.state !== 'running' && AC.resume` 로 `AC.resume()` 호출. `visibilitychange`(화면 복귀) · `pageshow` · 전역 `touchstart`/`pointerdown`(passive, capture)에서도 `nudgeAudio()` 로 즉시 재개. `navigator.audioSession` 이 있으면 `type = 'playback'` 으로 무음 모드에서도 재생.
+- **원인 2 — 공용 `<audio>` 의 `muted = true` 고착**: 첫 터치 때 `unlockVoice()` 가 `SILENT_WAV` 를 `muted=true` 로 재생하는데, `play()` 약속이 성공/실패로 안 풀리거나 `reset()` 이 실행되지 않으면 `audioEl.muted` 가 `true` 로 남아 이후 `<audio>` 폴백 재생이 전부 무음이었습니다.
+  - **수정**: `SILENT_WAV` 의 `.then` · `.catch` 양쪽에서 `reset()` 실행, 300ms 안전 타이머 추가, 실제 재생 직전에 `a.muted = false; a.volume = 1;` 강제.
+- **원인 3 — `decodeAudioData` 가 `ArrayBuffer` 를 detach**: iOS Safari 의 `decodeAudioData(ab)` 는 넘긴 버퍼를 `byteLength 0` 으로 detach 해버려 `abCache[name]` 원본이 비고, 이후 재디코드·재시도가 전부 실패했습니다.
+  - **수정**: `decodeClipBuffer(ab, cb)` 안에서 `ab.slice(0)` 복사본을 디코드해 원본 `abCache[name]` 을 보존. `abCache[name].byteLength === 0` 이면 버리고 다시 로드(`requestClip` · `startClipLoad` · `decodeCachedClips` 가드).
+- **유지**: v7 전체 기능(연속 중복 0 · `Lv.2½` 적응형 · 오답 `톡` · 정답 콤보 · 11종 애니메이션), 엄마 목소리 198클립 · `ttsHits === 0`, 구형 iPad 홈 카드 폭 방어(324 / 238.7 / 178px), ES5 문법, 금지 CSS 0건.
+- **검증**: Playwright 자동 146 PASS / 0 FAIL — v7 코어 48 · v7 기능 46 · v7 회귀 16 · v17 오디오 시뮬레이션 36. `AC.state='interrupted'`·`'suspended'` 에서 `ensureAudio()`/전역 `touchstart`·`pointerdown`/버퍼 재생/`visibilitychange`/`pageshow` 모두 `AC.resume()` 호출, `audioEl.muted=true` 강제 후 음성 재생 시 `muted === false` 복구, `SILENT_WAV` 약속 미완료 시 300ms 타이머·거부 시 `.catch` 모두 `muted=false`·`src` 정리, `decodeClipBuffer` 후 원본 `abCache` 198개 전부 `byteLength > 0` 유지, detach 된 항목 재로드·재디코드 확인. 198클립 디코드 정상 · `ttsHits === 0` · 콘솔 오류 0 · HTTP 404 0.
 
 ## v7 — 중복 0 · Lv.2½ 징검다리 · 정답 손맛/콤보 · 그림책 애니메이션 (?v=16)
 - **연속 중복 금지 + 문제 변주**: 6개 영역(count·compare·pattern·calc·split·coding)마다 최근 3문제 시그니처 히스토리를 두고, 연속으로 같은 (유형, 숫자/정답) 조합이 나오지 않게 재추첨(최대 20회, 다 겹치면 가장 오래된 후보). calc는 상황극 5테마·간식, split은 아이템, pattern은 아이템 조합이 번갈아 나오고, coding은 시작 칸·당근 칸을 무작위로 뽑아 저레벨(3×3/4×4)에서도 같은 판이 반복되지 않습니다.
@@ -83,4 +93,4 @@
 모든 화면이 index.html 한 파일 + audio/ 폴더로 동작합니다. 소리는 엄마 목소리 mp3 117개 + 페이지 안에 base64로 임베드된 127개 클립(합집합 198클립), 그림 19장과 스티커 42종도 페이지 안에 임베드되어 오프라인에서도 그대로 열립니다.
 아이패드 Safari에서 링크를 연 뒤 공유 버튼 → '홈 화면에 추가'로 앱처럼 열 수 있습니다(무음 모드 해제 후 첫 터치부터 한국어 음성이 재생됩니다).
 
-라이브: https://jeonyeokyung-dot.github.io/Dana-math/?v=16
+라이브: https://jeonyeokyung-dot.github.io/Dana-math/?v=17
