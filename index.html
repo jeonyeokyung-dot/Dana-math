@@ -2093,7 +2093,8 @@ var SLOT_TEXT = {
         if (xhr.readyState !== 4 || finished) return;
         var ab = null;
         try { ab = xhr.response || null; } catch (e0) { ab = null; }
-        if (!ab || (xhr.status && xhr.status !== 200 && xhr.status !== 0)) { clipMissing[name] = true; finish(); return; }
+        /* 206: <audio> 요소가 같은 파일을 Range(206)로 먼저 받아 캐시되면 XHR 도 206 + 전체 바이트로 응답한다 — 정상으로 받는다 */
+        if (!ab || !ab.byteLength || (xhr.status && xhr.status !== 200 && xhr.status !== 206 && xhr.status !== 0)) { clipMissing[name] = true; finish(); return; }
         abCache[name] = ab;
         if (!AC) { finish(); return; }  /* 첫 터치로 AudioContext 생기면 unlockVoice 에서 디코드 */
         decodeClipBuffer(ab, function (buf) {
@@ -2237,7 +2238,7 @@ var SLOT_TEXT = {
     next();
   }
   function playClipItem(name, cb, id, cacheMissing) {
-    if (clipMissing[name] && !bufferCache[name] && !EMBED_CLIPS[name]) { cb(false); return; }
+    if (clipMissing[name] && !bufferCache[name] && !EMBED_CLIPS[name] && !CLIP_DUR[name]) { cb(false); return; }
     var ctx = AC;
     var buf = bufferCache[name];
     if (buf && ctx && ctx.createBufferSource) {
