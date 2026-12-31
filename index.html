@@ -1432,6 +1432,37 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
 
 #starIco { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: 0 0 auto; }
 #starIco img.px { width: 100%; height: 100%; }
+
+/* ── v5.2: 오늘의 동화 중간 저장 · 이어 보기 배지 / 이어하기 모달 (피비 월 크림·숲초록) ── */
+.adv-resume {
+  display: inline-flex; align-items: center; margin-top: 1px; padding: 3px 10px 2px;
+  border-radius: 999px; background: #FBEAE1; border: 1.5px solid #E7B9A6; color: #9E3F26;
+  font-family: var(--font-ui); font-weight: 700; font-size: clamp(10px, 1.15vw, 12.5px); line-height: 1.3;
+  white-space: nowrap;
+}
+.resume-sheet {
+  position: relative; width: min(100%, 400px); align-items: center; text-align: center;
+  gap: clamp(7px, 1.3vh, 11px); padding: clamp(13px, 2.1vh, 20px);
+  background: #FFFCF5; border: 2px solid #EFE5D0;
+}
+.resume-sheet .x-btn { position: absolute; right: 11px; top: 11px; z-index: 2; }
+.rs-photo {
+  width: 100%; height: clamp(108px, 20vh, 168px); border-radius: 20px;
+  background-color: #F3EAD6; background-size: cover; background-position: center;
+  border: 3px solid #FFFDF7; box-shadow: 0 4px 14px rgba(90, 62, 28, .2);
+}
+.rs-kicker { font-family: var(--font-ui); font-weight: 700; font-size: clamp(11px, 1.6vh, 13px); color: #C95D42; line-height: 1.3; }
+.rs-title { margin: 0; font-family: var(--font-round); font-weight: 400; font-size: clamp(24px, 4.2vh, 34px); color: #2E5238; line-height: 1.12; word-break: keep-all; }
+.rs-sub { margin: 0; font-family: var(--font-ui); font-size: clamp(12px, 1.7vh, 14px); color: #8A7A5F; line-height: 1.35; }
+.rs-btns { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin-top: 3px; }
+.rs-go { width: 80%; min-height: clamp(46px, 7vh, 58px); padding: 0 18px; font-size: clamp(18px, 2.9vh, 25px); }
+.rs-restart {
+  width: 80%; min-height: clamp(42px, 6.2vh, 52px); padding: 0 18px; border-radius: 999px;
+  border: 2.5px solid #C95D42; background: #FFFDF7; color: #C95D42;
+  font-family: var(--font-round); font-weight: 400; font-size: clamp(16px, 2.4vh, 21px);
+  box-shadow: 0 3px 8px rgba(90, 62, 28, .1); cursor: pointer;
+}
+.rs-restart:active { transform: translateY(2px); box-shadow: none; }
 </style>
 </head>
 <body data-theme="sky">
@@ -1459,6 +1490,7 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
           <span class="adv-kicker" id="advKicker">오늘의 동화 · 1화</span>
           <span class="adv-title" id="advTitle">토끼의 피크닉 소풍</span>
           <span class="adv-sub" id="advSub">그림책처럼 이어지는 9장 이야기</span>
+          <span class="adv-resume" id="advResume" hidden>3 / 9장 이어보기</span>
           <span class="adv-go" id="advGo">동화 보기</span>
         </span>
         <span class="adv-done" id="advDone" hidden>오늘 완료 ✓</span>
@@ -1667,7 +1699,8 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
     todayDate: 'dana_math_v1_today_date',
     todayCount: 'dana_math_v1_today_count',
     story: 'dana_math_v2_story',
-    areaPre: 'dana_math_v2_area_'
+    areaPre: 'dana_math_v2_area_',
+    prog: 'dana_story_prog_v1'
   };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
@@ -1753,6 +1786,29 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
   })();
   function saveStory() { lsSet(K.story, JSON.stringify(story)); }
   function storyDoneToday() { return story.doneDate === todayStr(); }
+
+  /* v5.2: 오늘의 동화 중간 저장 — 기존 저장값과 분리된 전용 키 dana_story_prog_v1 에 { ch, scene, ts } 만 저장 */
+  function loadProg() {
+    try {
+      var p = JSON.parse(lsGet(K.prog) || 'null');
+      if (!p || typeof p !== 'object') return null;
+      var c = parseIntSafe(p.ch, -1), s = parseIntSafe(p.scene, -1);
+      if (c < 0 || c >= CHAPTERS.length) return null;
+      if (s < 0 || s >= CHAPTERS[c].scenes.length) return null;
+      return { ch: c, scene: s, ts: Math.max(0, parseIntSafe(p.ts, 0)) };
+    } catch (e) { return null; }
+  }
+  function saveProg(ch, scene) {
+    lsSet(K.prog, JSON.stringify({ ch: ch, scene: scene, ts: (new Date()).getTime() }));
+  }
+  function clearProg() {
+    try { localStorage.removeItem(K.prog); } catch (e) {}
+  }
+  function resumeProg() {
+    var p = loadProg();
+    if (!p || p.scene <= 0) return null;
+    return p;
+  }
 
   /* ══════════ 5. 소리 (Web Audio) ══════════ */
   var AC = null;
@@ -2272,7 +2328,7 @@ var SLOT_TEXT = {
   var backBtn = $('backBtn'), sayBtn = $('sayBtn'), starBtn = $('starBtn'), starNum = $('starNum'), starIco = $('starIco');
   var gearBtn = $('gearBtn'), modalEl = $('modal'), fxEl = $('fx'), toastEl = $('toast');
   var chapterBgEl = $('chapterBg');
-  var advBtn = $('advBtn'), advCover = $('advCover'), advKicker = $('advKicker'), advTitle = $('advTitle'), advSub = $('advSub'), advDone = $('advDone'), advGo = $('advGo');
+  var advBtn = $('advBtn'), advCover = $('advCover'), advKicker = $('advKicker'), advTitle = $('advTitle'), advSub = $('advSub'), advDone = $('advDone'), advGo = $('advGo'), advResume = $('advResume');
   var slSayBtn = $('slSay');
   starIco.innerHTML = spriteSVG('star');
   buildChapterBg();
@@ -2397,12 +2453,18 @@ var SLOT_TEXT = {
   function updateHomeCards() {
     var lvs = homeGrid.querySelectorAll('.card-lv');
     for (var i = 0; i < lvs.length; i++) lvs[i].textContent = 'Lv.' + areas[lvs[i].dataset.lv].level;
-    var ch = CHAPTERS[story.chapter];
+    var prog = resumeProg();
+    var ch = CHAPTERS[prog ? prog.ch : story.chapter];
     advKicker.textContent = '오늘의 동화 · ' + ch.no;
     if (advTitle) advTitle.textContent = ch.name;
     if (advSub) advSub.textContent = '그림책처럼 이어지는 ' + ch.scenes.length + '장 이야기';
     if (advCover) advCover.style.backgroundImage = illusCSS(CH_COVER_KEY[ch.id] || 'ch1_cover');
     advDone.hidden = !storyDoneToday();
+    if (advResume) {
+      var canResume = !!prog && prog.scene > 0 && prog.scene < ch.scenes.length;
+      if (canResume) advResume.textContent = (prog.scene + 1) + ' / ' + ch.scenes.length + '장 이어보기';
+      advResume.hidden = !canResume;
+    }
   }
 
   function layoutHomeArts() {
@@ -2537,15 +2599,16 @@ var SLOT_TEXT = {
     setChapterBg(null);
     startRound();
   }
-  function startStory(ci) {
+  function startStory(ci, startIdx) {
     ensureAudio(); stopVoice(); clearFx(); roundToken++; diag = null;
     hideStoryCard();
     ci = clamp(ci, 0, CHAPTERS.length - 1);
+    var si = clamp(parseIntSafe(startIdx, 0), 0, CHAPTERS[ci].scenes.length - 1);
     storyLevelUps = [];
-    active = { token: roundToken, mode: 'story', chapter: ci, chapterNo: CHAPTERS[ci].no, sceneIdx: 0, roundSize: 3, roundIdx: 0, roundMarks: [], last: {}, q: null, roundId: 0, scene: null, area: null, opts: null, layout: null, relayoutDock: null, ask: null };
+    active = { token: roundToken, mode: 'story', chapter: ci, chapterNo: CHAPTERS[ci].no, sceneIdx: si, roundSize: 3, roundIdx: 0, roundMarks: [], last: {}, q: null, roundId: 0, scene: null, area: null, opts: null, layout: null, relayoutDock: null, ask: null };
     homeEl.hidden = true; playEl.hidden = false; backBtn.hidden = false;
     state.locked = false;
-    runScene(0);
+    runScene(si);
   }
   function startRound() {
     if (!active) return;
@@ -2557,6 +2620,7 @@ var SLOT_TEXT = {
     var ch = CHAPTERS[active.chapter];
     i = clamp(i, 0, ch.scenes.length - 1);
     active.sceneIdx = i;
+    if (i > 0) saveProg(active.chapter, i);
     active.scene = ch.scenes[i];
     stopVoice(); clearFx(); state.locked = false;
     active.roundId = (active.roundId || 0) + 1;
@@ -4486,6 +4550,7 @@ var SLOT_TEXT = {
     story.doneDate = todayStr();
     story.stamps = (story.stamps || 0) + 1;
     saveStory();
+    clearProg();
     stopVoice(); clearFx();
     var lvHTML = '';
     if (storyLevelUps.length) {
@@ -4513,6 +4578,34 @@ var SLOT_TEXT = {
     sfxWeek();
     $('endOk').addEventListener('click', function () { closeModal(false); goHome(); toast('오늘의 동화 완성! 내일 또 만나'); });
     updateHomeCards();
+  }
+  /* v5.2: 이어 보기 모달 — 피비 월 크림·숲초록, 두 버튼(이어서 하기 · 처음부터) */
+  function showResumeModal(prog) {
+    if (!prog) return;
+    var ch = CHAPTERS[prog.ch];
+    var n = prog.scene + 1, total = ch.scenes.length;
+    openModal('<div class="sheet resume-sheet" id="resumeSheet">' +
+      '<button type="button" class="x-btn" data-close aria-label="닫기">✕</button>' +
+      '<div class="rs-photo" style="background-image:' + illusCSS(CH_COVER_KEY[ch.id] || 'ch1_cover') + '"></div>' +
+      '<div class="rs-kicker">' + ch.no + ' ' + ch.name + ' · ' + n + ' / ' + total + '장</div>' +
+      '<h2 class="rs-title" id="rsTitle">' + n + '장부터 이어서 볼까?</h2>' +
+      '<p class="rs-sub">토끼가 ' + n + '장에서 기다리고 있어요!</p>' +
+      '<div class="rs-btns">' +
+      '<button type="button" class="big-btn rs-go" id="rsCont">이어서 하기</button>' +
+      '<button type="button" class="btn rs-restart" id="rsNew">처음부터</button>' +
+      '</div></div>', { closable: true });
+    $('rsCont').addEventListener('click', function () {
+      closeModal(false);
+      if (story.chapter !== prog.ch) { story.chapter = prog.ch; saveStory(); }
+      startStory(prog.ch, prog.scene);
+    });
+    $('rsNew').addEventListener('click', function () {
+      closeModal(false);
+      clearProg();
+      if (story.chapter !== prog.ch) { story.chapter = prog.ch; saveStory(); }
+      updateHomeCards();
+      startStory(prog.ch, 0);
+    });
   }
   function showTodaySheet() {
     stopVoice();
@@ -4629,6 +4722,7 @@ var SLOT_TEXT = {
     });
     story.doneDate = ''; story.stamps = 0; story.doneChapter = -1;
     saveStory();
+    clearProg();
     updateStarUI(false);
     updateHomeCards();
     closeModal(false);
@@ -4722,6 +4816,8 @@ var SLOT_TEXT = {
   });
   advBtn.addEventListener('click', function () {
     ensureAudio();
+    var prog = resumeProg();
+    if (prog) { showResumeModal(prog); return; }
     if (storyDoneToday()) showTodaySheet(); else startStory(story.chapter);
   });
   backBtn.addEventListener('click', function () { goHome(); });
@@ -4764,6 +4860,7 @@ var SLOT_TEXT = {
     getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
     hooks: {
       startPlay: startPlay, startStory: startStory, goHome: goHome, runScene: runScene,
+      loadProg: loadProg, resumeProg: resumeProg, clearProg: clearProg, showResumeModal: showResumeModal,
       onSolved: onSolved, sceneGameDone: sceneGameDone, openDashboard: openDashboard,
       showDiagIntro: showDiagIntro, startDiag: startDiag, openBook: openBook,
       layoutArts: layoutHomeArts, updateHomeCards: updateHomeCards,
