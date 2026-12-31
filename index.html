@@ -1827,10 +1827,23 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
 (function () {
   'use strict';
 
+  /* v18 (?v=18) — 아이패드 무음 모드(종 모양 ON)에서도 엄마 목소리 100% 재생:
+     iOS/iPadOS 는 Web Audio(AudioBufferSourceNode)가 무음 모드에서 차단되므로,
+     1) IS_IOS(iPad/iPhone/iPod UA + iPadOS 데스크톱 UA MacIntel·maxTouchPoints>1) 판별
+     2) iOS 에서는 bufferCache 가 채워져 있어도 절대 Web Audio 로 재생하지 않고 항상 <audio>(media 채널)로만 재생
+     3) iOS 는 백그라운드 fetch·decode(preloadClips/decodeCachedClips/requestClip)를 건너뛰어 메모리·CPU 절약
+     4) <audio> 재생 직전 muted=false·volume=1·playsinline 강제 + onended 유실 대비 넉넉한 fallback 타임아웃 */
+
   /* v17 (?v=17) — 구형 iPad Safari 오디오 끊김 수정:
      1) AC.state !== 'running'(suspended·interrupted) 전역 복구 + visibility/pageshow/전역 터치 재개
      2) 공용 <audio> muted 고착 방지(SILENT_WAV reset 보장·300ms 안전 타이머·재생 직전 muted=false volume=1)
      3) decodeAudioData 의 ArrayBuffer detach 방지(복사본 디코드 + detach 된 abCache 재로드) */
+
+  /* v18: iOS/iPadOS 판별. iPadOS 13+ 는 데스크톱 UA('Macintosh')를 쓰므로 platform+터치 포인트로도 잡는다.
+     테스트에서는 로드 전 window.__danaForceIOS = true 로 강제할 수 있다. */
+  var IS_IOS = (!!window.__danaForceIOS) ||
+    /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   /* ══════════ 1. v5 수채화 스티커 (피비 월 그림책 스티커) ══════════ */
   var STICKERS = window.__DANA_STICKERS || {};
@@ -2537,6 +2550,7 @@ var SLOT_TEXT = {
         audioEl.preload = 'auto';
         audioEl.setAttribute('playsinline', '');
         audioEl.setAttribute('webkit-playsinline', '');
+        try { audioEl.playsInline = true; } catch (ePI) {}  /* v18: iOS 인라인 재생(전체화면 방지) */
       } catch (e) { audioEl = null; }
     }
     return audioEl;
@@ -2565,6 +2579,7 @@ var SLOT_TEXT = {
     }
   }
   function requestClip(name) {
+    if (IS_IOS) return;  /* v18: iOS 는 <audio> 로만 재생 — 백그라운드 fetch·decode 안 함 */
     if (abCache[name] && abCache[name].byteLength === 0) { try { delete abCache[name]; } catch (eAB) {} }  /* v17: detach 된 버퍼는 버리고 다시 받는다 */
     if (bufferCache[name] || clipLoading[name] || clipMissing[name]) return;
     if (preloadQueue.indexOf(name) >= 0) return;
@@ -2572,6 +2587,9 @@ var SLOT_TEXT = {
     pumpPreload();
   }
   function preloadClips() {
+    /* v18: iOS/iPadOS 는 127개 embed(EMBED_CLIPS data URI)와 audio/ mp3 를 모두 <audio> 가 직접 로드·재생한다.
+       무거운 198클립 XHR+decodeAudioData 백그라운드 작업을 건너뛰어 구형 아이패드 메모리·CPU 를 아낀다. */
+    if (IS_IOS) return;
     for (var i = 0; i < ALL_CLIPS.length; i++) requestClip(ALL_CLIPS[i]);
   }
   function startClipLoad(name) {
@@ -2614,7 +2632,7 @@ var SLOT_TEXT = {
     } catch (e1) { clipMissing[name] = true; finish(); }
   }
   function decodeCachedClips() {
-    if (!AC) return;
+    if (!AC || IS_IOS) return;  /* v18: iOS 는 버퍼 캐시를 쓰지 않는다 */
     for (var n in abCache) {
       if (!abCache.hasOwnProperty(n)) continue;
       if (!abCache[n] || abCache[n].byteLength === 0) { try { delete abCache[n]; } catch (eAB1) {} continue; }  /* v17: detach 된 버퍼는 재로드 대상 */
@@ -2640,7 +2658,10 @@ var SLOT_TEXT = {
     audioUnlocked = true;
     if (a) {
       try {
-        a.muted = true;
+        /* v18: iOS 는 내용이 완전한 무음인 SILENT_WAV 를 muted 없이 재생해 <audio> 를 사용자 제스처로 정식 잠금 해제한다
+           (muted=true 재생은 iOS 에서 잠금 해제로 인정되지 않을 수 있음). non-iOS 는 v17 그대로 muted=true. */
+        if (IS_IOS) { a.muted = false; a.volume = 1; }
+        else a.muted = true;
         a.src = SILENT_WAV;
         var resetDone = false;
         var reset = function () {
@@ -2771,7 +2792,9 @@ var SLOT_TEXT = {
     if (clipMissing[name] && !bufferCache[name] && !EMBED_CLIPS[name] && !CLIP_DUR[name]) { cb(false); return; }
     var ctx = AC;
     var buf = bufferCache[name];
-    if (buf && ctx && ctx.createBufferSource) {
+    /* v18: iOS/iPadOS 는 무음 모드(종 모양 ON)에서 Web Audio(AudioBufferSourceNode)가 차단되므로,
+       bufferCache 에 버퍼가 있어도 절대 쓰지 않고 항상 <audio>(media 채널)로만 재생한다. */
+    if (!IS_IOS && buf && ctx && ctx.createBufferSource) {
       try {
         if (ctx.state !== 'running' && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
         if (voiceSrc) stopVoiceNode(0.02);
@@ -2804,7 +2827,7 @@ var SLOT_TEXT = {
         return;
       } catch (e4) { /* 아래 HTMLAudioElement 폴백 */ }
     }
-    if (ctx && !bufferCache[name] && !clipLoading[name] && !clipMissing[name]) requestClip(name);
+    if (!IS_IOS && ctx && !bufferCache[name] && !clipLoading[name] && !clipMissing[name]) requestClip(name);
     var a = getAudioEl(); if (!a) { cb(false); return; }
     elHits++;
     if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
@@ -2816,12 +2839,20 @@ var SLOT_TEXT = {
       try { a.onplaying = null; a.onended = null; a.onerror = null; } catch (e) {}
       cb(ok);
     }
-    a.onplaying = function () { started = true; if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; } };
+    a.onplaying = function () {
+      started = true;
+      if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+      /* v18: 구형 iPad 에서 onended 가 유실돼도 다음 클립(연속 재생)으로 넘어가도록
+         재생 시작 뒤 '클립 길이 + 4초' 넉넉한 fallback 타임아웃을 건다. */
+      var fbMs = Math.max(4000, Math.round((CLIP_DUR[name] || 2) * 1000) + 4000);
+      audioWatch = setTimeout(function () { if (!done && id === voiceSeq) fin(true); }, fbMs);
+    };
     a.onended = function () { fin(true); };
     a.onerror = function () { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); };
     try {
-      /* v17: 공용 <audio> 는 실제 재생 직전에 항상 muted=false·volume=1 강제 (SILENT_WAV 잠금 잔재 차단) */
+      /* v17/v18: 공용 <audio> 는 실제 재생 직전에 항상 muted=false·volume=1·playsinline 강제 (SILENT_WAV 잠금 잔재·무음 모드 차단) */
       a.muted = false; a.volume = 1;
+      a.playsInline = true; a.setAttribute('playsinline', '');
       a.src = EMBED_CLIPS[name] || clipURL(name);
       var p = a.play();
       if (p && typeof p.catch === 'function') p.catch(function () { if (!started) { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); } });
@@ -5993,8 +6024,8 @@ var SLOT_TEXT = {
     setFast: function (b) { FAST = !!b; },
     getVoice: function () { return koVoice ? { name: koVoice.name, lang: koVoice.lang } : null; },
     lastSay: function () { return lastSaySeq; },
-    getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
-    audioRefs: function () { return { ac: AC, el: audioEl, ab: abCache, buffers: bufferCache }; },
+    getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { isIOS: IS_IOS, unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, muted: audioEl ? audioEl.muted : null, volume: audioEl ? audioEl.volume : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
+    audioRefs: function () { return { isIOS: IS_IOS, ac: AC, el: audioEl, ab: abCache, buffers: bufferCache }; },
     hooks: {
       startPlay: startPlay, startStory: startStory, goHome: goHome, runScene: runScene,
       loadProg: loadProg, resumeProg: resumeProg, clearProg: clearProg, showResumeModal: showResumeModal,

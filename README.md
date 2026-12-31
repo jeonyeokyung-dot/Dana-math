@@ -1,9 +1,18 @@
-# 단아의 토끼 수학 동화 (v7 · ?v=17 · 중복 0 · Lv.2½ 적응형 · 정답 손맛/콤보 · 그림책 애니메이션 · 엄마 목소리 198클립 100%)
+# 단아의 토끼 수학 동화 (v7.2 · ?v=18 · 중복 0 · Lv.2½ 적응형 · 정답 손맛/콤보 · 그림책 애니메이션 · 엄마 목소리 198클립 100% · 아이패드 무음 모드에서도 재생)
 
 단아가 손가락으로 톡톡 누르며 수 세기·비교·패턴·상황극 더하기빼기·수 가르기·토끼 코딩을 배우고,
 숲속 친구들과 함께 **1화부터 6화까지 이어지는 그림책 모험**(숲속 소풍 → 별빛 연못 캠핑 → 당근 텃밭과 보물상자 → 비 오는 날과 무지개 다리 → 숲속 빵집과 도토리 계산 → 눈꽃 생일 파티)을 끝까지 해내는 놀이책입니다.
 놀이마다 Lv.1~5 적응형 레벨(3연속 정답 레벨 업, 2연속 오답 레벨 다운)이 자동으로 맞춰지고,
 별·스티커·레벨·동화 완료 기록은 이 기기의 브라우저에 자동 저장됩니다.
+
+## v7.2 — 아이패드 무음 모드(종 모양 ON)에서도 엄마 목소리 100% · iOS 는 항상 `<audio>` 로 재생 (?v=18)
+- **원인**: 여경님 아이패드 제어센터의 무음 모드(종 모양)가 켜져 있을 때, 기존 코드는 백그라운드 `preloadClips()` 가 디코드를 마치기 전에는 `<audio>`(무음 모드를 뚫고 재생됨)로 소리가 나다가, 디코드가 끝나면 Web Audio `AudioBufferSourceNode`(iOS 무음 모드에서 차단됨)로 자동 전환되어 "나다 안 나다"가 반복됐습니다.
+- **수정 1 — `IS_IOS` 판별**: `iPad|iPhone|iPod` UA + iPadOS 13+ 데스크톱 UA(`navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1`). 테스트용 `window.__danaForceIOS` 플래그, 디버그 `getAudioState().isIOS` 노출.
+- **수정 2 — iOS 는 음성 클립을 항상 `<audio>` 로만 재생**: `playClipItem()` 의 Web Audio 분기를 `if (!IS_IOS && buf && ctx && ctx.createBufferSource)` 로 바꿔, iOS 에서는 `bufferCache` 에 버퍼가 채워져 있어도 절대 Web Audio 로 넘어가지 않고 항상 `HTMLAudioElement`(media 채널) 로 재생합니다. 재생 직전 `a.muted = false; a.volume = 1; a.playsInline = true; playsinline 속성` 강제.
+- **수정 3 — iOS 백그라운드 디코드 생략**: `preloadClips()` · `decodeCachedClips()` · `requestClip()` 이 iOS 에서는 즉시 반환해 198클립 XHR+`decodeAudioData` 낭비를 없앴습니다(127개 임베드 클립은 `EMBED_CLIPS` data URI, 나머지는 `audio/` mp3 를 `<audio>` 가 직접 로드). non-iOS(안드로이드·데스크톱)는 기존 0ms Web Audio 버퍼 경로 그대로.
+- **수정 4 — `<audio>` 연속 재생 안정화**: 첫 터치 잠금 해제는 내용이 무음인 `SILENT_WAV` 를 iOS 에서 muted 없이 재생(iOS 는 muted 재생을 잠금 해제로 인정하지 않을 수 있음)하고 v17 의 `.then/.catch` reset + 300ms 안전 타이머 유지. 연속 클립은 `onended` 로 이어지고, 구형 iPad 에서 `onended` 가 유실돼도 다음 클립으로 넘어가도록 재생 시작(`onplaying`) 뒤 `클립 길이 + 4초` fallback 타임아웃을 겁니다. `stopVoice()` 는 체인을 즉시 멈춥니다.
+- **유지**: v7 전체 기능·v7.1 오디오 끊김 수정(AC `state !== 'running'` 전역 복구 · `navigator.audioSession.type='playback'` · detach 방지), 엄마 목소리 198클립(117개 mp3 + 127개 임베드, 합집합 198) · `ttsHits === 0`, 구형 iPad 홈 카드 폭 방어(324 / 238.7 / 178px), ES5 문법, 금지 CSS 0건.
+- **검증**: Playwright 자동 191 PASS / 0 FAIL — v7 코어 48 · v7 기능 46 · v7 회귀 16 · v17 오디오 36 · v18 iOS 45. iPad UA 시뮬레이션에서 `isIOS === true`, 백그라운드 preload 0, `bufferCache['num_1']` 에 버퍼를 강제로 넣어도 `bufHits === 0` · `elHits` +3 (`num_1` mp3 → `op_add` 임베드 data URI → `num_2` mp3 순서로 `onended` 체인, 한 번에 하나씩), `audioEl.muted === false` · `volume === 1` · `playsinline`, `ttsHits === 0`, 연속 재생 중 `stopVoice()` 즉시 정지, 단일 임베드(`dingdong`)·파일(`cnt_1`) 클립 정상 종료 확인. `__danaForceIOS` 데스크톱 UA 에서도 동일. non-iOS 회귀는 198클립 디코드 · `bufHits > 0` · `elHits 0` · `ttsHits 0` · 홈 카드 324px · `calc Lv.2½` 정상. 콘솔 오류 0 · HTTP 404 0.
 
 ## v7.1 — 구형 아이패드 Safari 오디오 끊김("나온다 → 안 나온다") 수정 (?v=17)
 - **원인 1 — AudioContext 가 `suspended` 말고 `interrupted` 로 멈춤**: iOS Safari 는 화면 잠금·탭 전환·전화/알림·제어 센터를 오가면 AudioContext 를 `interrupted` 상태로 만들었다가 소리 요청이 없으면 그대로 둡니다. 기존 코드는 `AC.state === 'suspended'` 일 때만 `AC.resume()` 을 불러 `interrupted` 를 되살리지 못했습니다.
@@ -91,6 +100,6 @@
 - 엔딩 오늘의 집 미션, 부모 성장 기록·스티커 도감(16종)·레벨 직접 조정.
 
 모든 화면이 index.html 한 파일 + audio/ 폴더로 동작합니다. 소리는 엄마 목소리 mp3 117개 + 페이지 안에 base64로 임베드된 127개 클립(합집합 198클립), 그림 19장과 스티커 42종도 페이지 안에 임베드되어 오프라인에서도 그대로 열립니다.
-아이패드 Safari에서 링크를 연 뒤 공유 버튼 → '홈 화면에 추가'로 앱처럼 열 수 있습니다(무음 모드 해제 후 첫 터치부터 한국어 음성이 재생됩니다).
+아이패드 Safari에서 링크를 연 뒤 공유 버튼 → '홈 화면에 추가'로 앱처럼 열 수 있습니다(아이패드 무음 모드가 켜져 있어도 첫 터치부터 한국어 음성이 재생됩니다).
 
-라이브: https://jeonyeokyung-dot.github.io/Dana-math/?v=17
+라이브: https://jeonyeokyung-dot.github.io/Dana-math/?v=18
