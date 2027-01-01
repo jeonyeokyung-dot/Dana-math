@@ -1749,6 +1749,47 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
 
 /* 오답 미세 흔들림은 젤리보다 우선 (탭 직후 젤리 클래스와 함께 붙어도 0.12s 흔들림만) */
 .num-card.wrong, .opt-tile.wrong, .hx-opt.wrong { -webkit-animation: kf-micro-shake .12s ease; animation: kf-micro-shake .12s ease; }
+
+/* ══════════════════════════════════════════════════════════════════
+   v19 (?v=19) — 구형 아이패드 경량화: html.ios-lite
+   무한 반복(infinite) 장식 애니메이션(숨쉬기·부유 반짝이·지속 까딱)은 정지하고,
+   탭 젤리·정답 팝·페이지 전환·탭 팝 같은 짧은 액션 피드백 애니메이션만 남긴다.
+   ══════════════════════════════════════════════════════════════════ */
+html.ios-lite .mode-card .art img.px,
+html.ios-lite .adv-cover,
+html.ios-lite .shelf-btn .shb-bk,
+html.ios-lite .story-card .sc-photo,
+html.ios-lite .beat-photo,
+html.ios-lite .cs-friend img.px,
+html.ios-lite .cs-friend.on .cs-friend-ico,
+html.ios-lite .g-bunny img.px,
+html.ios-lite .hx-sp img.px,
+html.ios-lite .shelf-book .sbk-cover,
+html.ios-lite .clear-art img.px,
+html.ios-lite .float-bit,
+html.ios-lite .art-count .ac-hand img.px,
+html.ios-lite .hint-hand svg,
+html.ios-lite .hint-hand img.px,
+html.ios-lite .lu-art,
+html.ios-lite .cap,
+html.ios-lite .rays,
+html.ios-lite .bulb,
+html.ios-lite .cs-sky-star,
+html.ios-lite .g-obj.carrot,
+html.ios-lite .end-star,
+html.ios-lite .end-zzz,
+html.ios-lite .seq-cell.blank .q,
+html.ios-lite .eq-blank .q,
+html.ios-lite .sbox.blank .sbox-num,
+html.ios-lite .seqm-cell.ask,
+html.ios-lite .split-wrap.hint .whole-it:not(.gone),
+html.ios-lite .split-wrap.hint .quiz-it:not(.gone) {
+  -webkit-animation: none !important;
+  animation: none !important;
+}
+/* 안전망: 위 목록에 빠진 무한 반복 애니메이션이 있어도 한 바퀴만 돌고 멈춘다 (짧은 액션 애니메이션은 그대로 1회) */
+html.ios-lite * { -webkit-animation-iteration-count: 1 !important; animation-iteration-count: 1 !important; }
+html.ios-lite .float-bit { opacity: 0 !important; }
 </style>
 </head>
 <body data-theme="sky">
@@ -1827,6 +1868,14 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
 (function () {
   'use strict';
 
+  /* v19 (?v=19) — 아이패드 연타 끊김·경량화 패치:
+     1) 연타 디바운스(140ms): <audio> 재생 시작 직후 300ms 안의 연속 요청은 이전 타이머·노드를 즉시 정리하고 마지막 요청만 재생
+        (첫 터치·300ms 이상 공백 뒤 첫 호출은 지연 0ms 즉시, 클립 체인의 next() 자동 재생은 디바운스하지 않음)
+     2) <audio> AbortError(연타로 src 교체)는 정상 취소로 무시 — clipMissing·에러 카운트 제외,
+        치명적 에러·2연속 실패·a.error 잔존 시 resetAudioEl() 로 기존 요소를 정리하고 새 Audio 로 교체
+     3) EMBED_CLIPS base64 data URI → Blob URL 1회 변환 캐시(blobUrlCache) 재사용, 미지원 환경은 data URI 폴백
+     4) IS_IOS 에서 html/body 에 ios-lite 클래스 → 무한 반복 장식 애니메이션 정지, 짧은 액션 피드백 애니메이션만 유지 */
+
   /* v18 (?v=18) — 아이패드 무음 모드(종 모양 ON)에서도 엄마 목소리 100% 재생:
      iOS/iPadOS 는 Web Audio(AudioBufferSourceNode)가 무음 모드에서 차단되므로,
      1) IS_IOS(iPad/iPhone/iPod UA + iPadOS 데스크톱 UA MacIntel·maxTouchPoints>1) 판별
@@ -1844,6 +1893,14 @@ img.px.sad { filter: drop-shadow(0 2px 2px rgba(80, 56, 24, .16)) saturate(.5) h
   var IS_IOS = (!!window.__danaForceIOS) ||
     /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  /* v19: 구형 아이패드(IS_IOS)는 html·body 에 ios-lite 클래스를 붙여 무한 반복 장식 애니메이션을 정지한다(경량화). */
+  try {
+    if (IS_IOS) {
+      if (document.documentElement) document.documentElement.classList.add('ios-lite');
+      if (document.body) document.body.classList.add('ios-lite');
+    }
+  } catch (eLite) {}
 
   /* ══════════ 1. v5 수채화 스티커 (피비 월 그림책 스티커) ══════════ */
   var STICKERS = window.__DANA_STICKERS || {};
@@ -2505,8 +2562,15 @@ var SLOT_TEXT = {
     return arr.buffer;
   }
   var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQQAAAAAAA==';
-  var audioEl = null, audioUnlocked = false, voiceSeq = 0, audioWatch = null, lastSpeakMs = 0, clipMissing = {};
+  var audioEl = null, audioUnlocked = false, voiceSeq = 0, audioWatch = null, audioWatchToken = 0, playTokenSeq = 0, lastSpeakMs = 0, clipMissing = {};
   var bufHits = 0, elHits = 0, ttsHits = 0, lastSaySeq = [];
+  /* v19: 연타 디바운스·에러 자동 복구·Blob URL 캐시 상태 */
+  var LINE_DEBOUNCE_MS = 140;        /* 짧은 간격 연타일 때 마지막 요청만 재생하는 디바운스 간격 */
+  var LINE_IMMEDIATE_GAP_MS = 300;   /* 직전 <audio> 재생 시작 뒤 이 시간 이상 지났으면 지연 0ms 즉시 재생 */
+  var sayDebounceT = null, sayPending = null, lastPlayStartMs = -1000000000, lastSayReqMs = -1000000000;
+  var audioFailCount = 0, audioResetCount = 0, audioAbortCount = 0, audioLastErrCode = 0;
+  var blobUrlCache = {}, blobUrlCreated = 0, blobUrlHits = 0;
+  function nowMs() { try { if (window.performance && performance.now) return performance.now(); } catch (eNow) {} return (new Date()).getTime(); }
   /* 별칭: 전용 파일 없이 다른 녹음 클립을 이어 재생하는 슬롯 */
   var CLIP_ALIAS = { story_end: ['story_end_1', 'story_end_2', 'story_end_3'] };
   /* 엄마 녹음 클립이 존재하는 슬롯인가 — 이런 슬롯은 재생이 실패해도 기계음(TTS)으로 대체하지 않는다 */
@@ -2543,17 +2607,77 @@ var SLOT_TEXT = {
     for (i = 0; i < rest.length; i++) ALL.push(rest[i]);
   })();
 
-  function getAudioEl() {
-    if (!audioEl) {
-      try {
-        audioEl = new Audio();
-        audioEl.preload = 'auto';
-        audioEl.setAttribute('playsinline', '');
-        audioEl.setAttribute('webkit-playsinline', '');
-        try { audioEl.playsInline = true; } catch (ePI) {}  /* v18: iOS 인라인 재생(전체화면 방지) */
-      } catch (e) { audioEl = null; }
+  /* v19: 새 <audio> 인스턴스를 만든다(preload auto·playsinline·webkit-playsinline·muted=false·volume=1). */
+  function makeAudioEl() {
+    var el = null;
+    try {
+      el = new Audio();
+      el.preload = 'auto';
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      try { el.playsInline = true; } catch (ePI) {}  /* v18: iOS 인라인 재생(전체화면 방지) */
+      el.muted = false; el.volume = 1;
+    } catch (e) { el = null; }
+    return el;
+  }
+  /* v19: 기존 <audio> 를 정리(pause · src 제거 · load)하고 새 Audio 인스턴스로 교체한다. */
+  function resetAudioEl() {
+    var old = audioEl;
+    audioEl = null;
+    if (old) {
+      try { old.onplaying = null; old.onended = null; old.onerror = null; } catch (e0) {}
+      try { old.pause(); } catch (e1) {}
+      try { old.removeAttribute('src'); } catch (e2) {}
+      try { old.load(); } catch (e3) {}
     }
+    audioEl = makeAudioEl();
+    audioFailCount = 0;
+    audioResetCount++;
     return audioEl;
+  }
+  function getAudioEl() {
+    if (audioEl && audioEl.error) resetAudioEl();  /* v19: 이전 에러(a.error)가 남은 요소는 새 Audio 로 교체 */
+    if (!audioEl) audioEl = makeAudioEl();
+    return audioEl;
+  }
+  /* v19: AbortError(연타로 src 가 바뀌며 생기는 정상 취소)·MEDIA_ERR_ABORTED 판별 */
+  function isAbortError(err) {
+    if (!err) return false;
+    try {
+      if (String(err.name || '') === 'AbortError') return true;
+      if (err.code === 20) return true;   /* DOMException ABORT_ERR */
+      if (err.code === 1 && String(err.name || 'MediaError') === 'MediaError') return true;   /* MediaError MEDIA_ERR_ABORTED */
+      if (String(err.message || '').indexOf('interrupted by a new load request') >= 0) return true;
+    } catch (eA) {}
+    return false;
+  }
+  /* v19: 요소 교체가 필요한 치명적 play() 오류(자동재생 차단 NotAllowedError 는 요소 교체로 풀리지 않으므로 제외) */
+  function isFatalPlayError(err) {
+    if (!err || isAbortError(err)) return false;
+    if (String(err.name || '') === 'NotAllowedError') return false;
+    return true;
+  }
+  /* v19: EMBED_CLIPS base64 data URI → Blob URL 1회 변환 캐시 */
+  function dataURIToBlob(u) {
+    var s = String(u), i = s.indexOf(','), head = s.slice(0, i), b64 = s.slice(i + 1);
+    var mime = 'audio/mpeg', mm = /data:([^;,]+)/.exec(head);
+    if (mm && mm[1]) mime = mm[1];
+    var bin = atob(b64), len = bin.length, arr = new Uint8Array(len), k;
+    for (k = 0; k < len; k++) arr[k] = bin.charCodeAt(k);
+    return new Blob([arr], { type: mime });
+  }
+  function clipSrcFor(name) {
+    if (EMBED_CLIPS[name]) {
+      if (blobUrlCache[name]) { blobUrlHits++; return blobUrlCache[name]; }  /* 변환해 둔 Blob URL 재사용 */
+      if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+        try {
+          var b = dataURIToBlob(EMBED_CLIPS[name]);
+          if (b) { var bu = URL.createObjectURL(b); blobUrlCache[name] = bu; blobUrlCreated++; return bu; }
+        } catch (eB) {}
+      }
+      return EMBED_CLIPS[name];  /* Blob URL 미지원 환경은 기존 data URI 폴백 */
+    }
+    return clipURL(name);
   }
   function clipURL(name) { return AUDIO_BASE + name + '.mp3'; }
   function decodeClipBuffer(ab, cb) {
@@ -2703,6 +2827,10 @@ var SLOT_TEXT = {
   }
   function stopVoice() {
     voiceSeq++;
+    /* v19: 대기 중인 연타 디바운스 타이머도 함께 취소한다 */
+    if (sayDebounceT) { clearTimeout(sayDebounceT); sayDebounceT = null; }
+    sayPending = null;
+    audioWatchToken = 0;
     if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
     stopVoiceNode(0.03);
     try { if (audioEl) { audioEl.onplaying = null; audioEl.onended = null; audioEl.onerror = null; audioEl.pause(); } } catch (e) {}
@@ -2732,11 +2860,50 @@ var SLOT_TEXT = {
        · 재생에 실패하면 그 항목만 건너뛰고 다음 항목으로 넘어간다.
        · speakTTS 는 클립이 아예 없는 미지원 텍스트({t:...}, 녹음 없는 item 이름)에만 최소한으로 쓴다.
      CLIP_ALIAS 슬롯(예: story_end)은 여러 녹음 클립을 이어서 재생한다. */
+  /* v19: 연타 디바운스 래퍼 — <audio> 재생 시작 직후·직전 요청 직후 300ms 안의 연속 호출은 이전 타이머·노드를 즉시 정리하고
+     140ms 디바운스로 마지막 요청만 startSayLine() 에 들어가게 한다. 첫 터치·300ms 이상 공백 뒤 첫 호출은 0ms 즉시 실행. */
   function sayLine(seq, opts) {
     if (!state.voice || !seq || !seq.length) return;
+    if (opts && typeof opts.ms === 'number') lastSpeakMs = opts.ms; else lastSpeakMs = estimateMs(seq);
+    lastSaySeq = [];
+    var flat0 = flattenSaySeq(seq), fa;
+    for (fa = 0; fa < flat0.length; fa++) lastSaySeq.push(flat0[fa].c ? flat0[fa].c : ('TTS:' + (flat0[fa].t || '')));
+    var tNow = nowMs();
+    var gapPlay = tNow - lastPlayStartMs;   /* 직전 <audio> 재생 시작 이후 경과 */
+    var gapReq = tNow - lastSayReqMs;       /* 직전 sayLine 요청 이후 경과(연타 스트림이면 계속 짧다) */
+    lastSayReqMs = tNow;
+    if (gapPlay < LINE_IMMEDIATE_GAP_MS || (IS_IOS && gapReq < LINE_IMMEDIATE_GAP_MS)) {
+      stopVoice();  /* v19: 이전 재생 노드·타이머 즉시 정리 */
+      sayPending = { seq: seq, opts: opts };
+      if (sayDebounceT) { clearTimeout(sayDebounceT); sayDebounceT = null; }
+      sayDebounceT = setTimeout(function () {
+        sayDebounceT = null;
+        var pd = sayPending; sayPending = null;
+        if (pd) startSayLine(pd.seq, pd.opts);
+      }, LINE_DEBOUNCE_MS);
+      return;
+    }
+    if (sayDebounceT) { clearTimeout(sayDebounceT); sayDebounceT = null; }
+    sayPending = null;
+    startSayLine(seq, opts);
+  }
+  /* v19: CLIP_ALIAS 별칭까지 펼친 재생 목록 — lastSaySeq 를 요청 시점에 바로 갱신하는 데 쓴다 */
+  function flattenSaySeq(seq) {
+    var list = [], a, k, it0, al0;
+    for (a = 0; a < seq.length; a++) {
+      it0 = seq[a];
+      if (typeof it0 === 'string') it0 = { c: it0 };
+      if (!it0) continue;
+      if (it0.c && CLIP_ALIAS[it0.c]) {
+        al0 = CLIP_ALIAS[it0.c];
+        for (k = 0; k < al0.length; k++) list.push(k === 0 && it0.on ? { c: al0[k], on: it0.on } : { c: al0[k] });
+      } else list.push(it0);
+    }
+    return list;
+  }
+  function startSayLine(seq, opts) {
     stopVoice();
     var id = ++voiceSeq;
-    if (opts && typeof opts.ms === 'number') lastSpeakMs = opts.ms; else lastSpeakMs = estimateMs(seq);
     var list = [], a, k, it0, al0;
     for (a = 0; a < seq.length; a++) {
       it0 = seq[a];
@@ -2823,6 +2990,7 @@ var SLOT_TEXT = {
         }
         src.start(0);
         bufHits++;
+        audioWatchToken = 0;
         audioWatch = setTimeout(function () { if (!finished) finBuf(true); }, Math.round((effDur * 1000) + 2500));
         return;
       } catch (e4) { /* 아래 HTMLAudioElement 폴백 */ }
@@ -2830,41 +2998,72 @@ var SLOT_TEXT = {
     if (!IS_IOS && ctx && !bufferCache[name] && !clipLoading[name] && !clipMissing[name]) requestClip(name);
     var a = getAudioEl(); if (!a) { cb(false); return; }
     elHits++;
-    if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
     var started = false, done = false;
+    var myToken = ++playTokenSeq;   /* v19: 이 재생이 <audio> 의 현재 주인인지 구분 — 연타로 밀려난 옛 콜백이 새 핸들러·타이머를 지우지 않게 */
+    try { a.__danaPlayToken = myToken; } catch (eTk) {}
+    if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; audioWatchToken = 0; }
+    /* v19: audioWatch 는 하나뿐이라 토큰이 내 것일 때만 건드린다 */
+    function clearMyWatch() { if (audioWatch && audioWatchToken === myToken) { clearTimeout(audioWatch); audioWatch = null; audioWatchToken = 0; } }
+    function setMyWatch(fn, ms) { if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; } audioWatchToken = myToken; audioWatch = setTimeout(function () { audioWatch = null; audioWatchToken = 0; fn(); }, ms); }
     function fin(ok) {
       if (done) return;
       done = true;
-      if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
-      try { a.onplaying = null; a.onended = null; a.onerror = null; } catch (e) {}
+      clearMyWatch();
+      if (a.__danaPlayToken === myToken) {
+        try { a.onplaying = null; a.onended = null; a.onerror = null; } catch (e) {}
+        try { a.__danaPlayToken = 0; } catch (eTk2) {}
+      }
       cb(ok);
     }
+    var didReset = false;
+    function resetOnce() { if (!didReset) { didReset = true; resetAudioEl(); } }  /* v19: 한 재생 실패에서 요소 교체는 한 번만 */
     a.onplaying = function () {
       started = true;
-      if (audioWatch) { clearTimeout(audioWatch); audioWatch = null; }
+      audioFailCount = 0;  /* v19: 실제 재생이 시작되면 연속 실패 카운트 초기화 */
+      clearMyWatch();
       /* v18: 구형 iPad 에서 onended 가 유실돼도 다음 클립(연속 재생)으로 넘어가도록
          재생 시작 뒤 '클립 길이 + 4초' 넉넉한 fallback 타임아웃을 건다. */
       var fbMs = Math.max(4000, Math.round((CLIP_DUR[name] || 2) * 1000) + 4000);
-      audioWatch = setTimeout(function () { if (!done && id === voiceSeq) fin(true); }, fbMs);
+      setMyWatch(function () { if (!done && id === voiceSeq) fin(true); }, fbMs);
     };
     a.onended = function () { fin(true); };
-    a.onerror = function () { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); };
+    a.onerror = function () {
+      var er = null; try { er = a.error; } catch (eER) {}
+      /* v19: MEDIA_ERR_ABORTED(연타로 src 교체)는 정상 취소 — clipMissing·에러 카운트에서 제외하고 새 Audio 교체 대상도 아니다 */
+      if (isAbortError(er)) { audioAbortCount++; fin(false); return; }
+      try { audioLastErrCode = er ? er.code : 0; } catch (eEC) {}
+      audioFailCount++;
+      if (er || audioFailCount >= 2) resetOnce();  /* v19: 로드 에러·2연속 실패 → 기존 요소를 정리하고 새 Audio 로 교체 */
+      if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true;
+      fin(false);
+    };
     try {
       /* v17/v18: 공용 <audio> 는 실제 재생 직전에 항상 muted=false·volume=1·playsinline 강제 (SILENT_WAV 잠금 잔재·무음 모드 차단) */
       a.muted = false; a.volume = 1;
       a.playsInline = true; a.setAttribute('playsinline', '');
-      a.src = EMBED_CLIPS[name] || clipURL(name);
+      a.src = clipSrcFor(name);   /* v19: EMBED_CLIPS base64 data URI 는 첫 재생 때 1회만 Blob URL 로 바꿔 캐시 재사용 */
+      lastPlayStartMs = nowMs();  /* v19: 직전 재생 시작 시각 — sayLine 연타 디바운스 기준 */
       var p = a.play();
-      if (p && typeof p.catch === 'function') p.catch(function () { if (!started) { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); } });
+      if (p && typeof p.catch === 'function') p.catch(function (err) {
+        if (done) return;  /* v19: onerror 가 먼저 처리한 실패는 두 번 세지 않는다 */
+        /* v19: AbortError(연타로 src 교체)는 정상 취소 — clipMissing·에러 카운트에서 제외 */
+        if (isAbortError(err)) { audioAbortCount++; if (!started) fin(false); return; }
+        audioFailCount++;
+        if (isFatalPlayError(err) || audioFailCount >= 2) resetOnce();  /* v19: 치명적 reject·2연속 실패 → 새 Audio 로 교체 */
+        if (!started) { if (cacheMissing && !isRecordedClip(name)) clipMissing[name] = true; fin(false); }
+      });
     } catch (e) { fin(false); return; }
     /* v5.3: 1.4초 타임아웃으로 클립을 포기하고 기계음(TTS)으로 넘기지 않는다.
-       클립이 시작되면 onended 가 다음 항목으로 넘기고, 정말 재생이 안 될 때만 길게 기다린 뒤 그 항목을 건너뛴다. */
-    audioWatch = setTimeout(function () {
+       클립이 시작되면 onended 가 다음 항목으로 넘기고, 정말 재생이 안 될 때만 기다린 뒤 그 항목을 건너뛴다.
+       v19: IS_IOS 는 재생 시작 실패를 2.8초까지만 기다리고(무응답 정체 방지), 정상 재생 중에는 onended + '클립 길이 + 4초' 폴백을 유지한다. */
+    setMyWatch(function () {
       if (id !== voiceSeq || started || done) return;
       if (done) return;
       try { a.pause(); } catch (e9) {}
+      audioFailCount++;
+      if (audioFailCount >= 2) resetOnce();
       fin(false);
-    }, 8000);
+    }, IS_IOS ? 2800 : 8000);
   }
   function speakTTS(text, id, cb) {
     ttsHits++;
@@ -6024,8 +6223,8 @@ var SLOT_TEXT = {
     setFast: function (b) { FAST = !!b; },
     getVoice: function () { return koVoice ? { name: koVoice.name, lang: koVoice.lang } : null; },
     lastSay: function () { return lastSaySeq; },
-    getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { isIOS: IS_IOS, unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, muted: audioEl ? audioEl.muted : null, volume: audioEl ? audioEl.volume : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits }; },
-    audioRefs: function () { return { isIOS: IS_IOS, ac: AC, el: audioEl, ab: abCache, buffers: bufferCache }; },
+    getAudioState: function () { var c = 0, k; for (k in bufferCache) if (bufferCache.hasOwnProperty(k)) c++; return { isIOS: IS_IOS, unlocked: audioUnlocked, src: audioEl ? audioEl.src : null, paused: audioEl ? audioEl.paused : null, muted: audioEl ? audioEl.muted : null, volume: audioEl ? audioEl.volume : null, buffers: c, loading: preloadActive, queued: preloadQueue.length, ac: AC ? AC.state : null, playing: !!voiceSrc, bufHits: bufHits, elHits: elHits, ttsHits: ttsHits, lite: !!(document.documentElement && (' ' + document.documentElement.className + ' ').indexOf(' ios-lite ') >= 0), debouncePending: !!sayDebounceT, blobCreated: blobUrlCreated, blobHits: blobUrlHits, resets: audioResetCount, aborts: audioAbortCount, fails: audioFailCount, error: (audioEl && audioEl.error) ? audioEl.error.code : null, lastErrCode: audioLastErrCode }; },
+    audioRefs: function () { return { isIOS: IS_IOS, ac: AC, el: audioEl, ab: abCache, buffers: bufferCache, blobs: blobUrlCache, missing: clipMissing }; },
     hooks: {
       startPlay: startPlay, startStory: startStory, goHome: goHome, runScene: runScene,
       loadProg: loadProg, resumeProg: resumeProg, clearProg: clearProg, showResumeModal: showResumeModal,
@@ -6048,6 +6247,8 @@ var SLOT_TEXT = {
       applyHint: applyHint,
       clipOk: function (n) { return !!bufferCache[n]; },
       ensureAudio: ensureAudio, nudgeAudio: nudgeAudio, decodeClip: decodeClipBuffer, playClip: playClipItem,
+      resetAudioEl: resetAudioEl, clipSrc: clipSrcFor,
+      audioInternals: function () { return { debouncePending: !!sayDebounceT, lastPlayStartMs: lastPlayStartMs, blobCreated: blobUrlCreated, blobHits: blobUrlHits, resets: audioResetCount, aborts: audioAbortCount, fails: audioFailCount, tokens: playTokenSeq }; },
       say: function (seq) { sayLine(seq); },
       stopVoice: stopVoice,
       sprite: spriteSVG,
